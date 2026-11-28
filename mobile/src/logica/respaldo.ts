@@ -1,0 +1,252 @@
+import {
+  VERSION_ESQUEMA,
+  type Centavos,
+  type Datos,
+  type EntidadEliminada,
+  type Gasto,
+  type MarcaTiempo,
+  type PresupuestoMensual,
+  type RegistroEliminado,
+  type TipoGasto,
+} from "../datos/modelo";
+import { esFechaValida } from "./fechas";
+import { normalizarNombre, totalPresupuesto } from "./validaciones";
+
+export type ContenidoRespaldo = Pick<Datos, "tipos" | "gastos" | "presupuestos" | "eliminados">;
+
+export type Respaldo = {
+  app: "HomePaymentControl";
+  tipoArchivo: "respaldo";
+  version: number;
+  creado: MarcaTiempo;
+  datos: ContenidoRespaldo;
+};
+
+export const MENSAJE_RESPALDO_INVALIDO = "El archivo seleccionado no es un respaldo válido de HomePaymentControl";
+export const MENSAJE_ACTUALIZAR_APP = "Actualiza la aplicación para restaurar este respaldo";
+
+export const crearRespaldo = (datos: Datos, ahora: MarcaTiempo): Respaldo => ({
+  app: "HomePaymentControl",
+  tipoArchivo: "respaldo",
+  version: VERSION_ESQUEMA,
+  creado: ahora,
+  datos: { tipos: datos.tipos, gastos: datos.gastos, presupuestos: datos.presupuestos, eliminados: datos.eliminados },
+});
+
+export const nombreRespaldo = (fecha: string): string => `HomePaymentControl-respaldo-${fecha}.json`;
+
+// ---------- Validación (FR-034) ----------
+
+const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const esTexto = (v: unknown): v is string => typeof v === "string";
+const esMarca = (v: unknown): v is string => esTexto(v) && !Number.isNaN(Date.parse(v));
+const esCentavos = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+const textoOpcional = (v: unknown): boolean => v === undefined || esTexto(v);
+
+const esPartida = (v: unknown): boolean => esObjeto(v) && esTexto(v.nombre) && esCentavos(v.monto);
+
+const esTipo = (v: unknown): v is TipoGasto =>
+  esObjeto(v) &&
+  esTexto(v.id) && v.id !== "" &&
+  esTexto(v.nombre) && v.nombre.trim().length >= 1 && v.nombre.trim().length <= 40 &&
+  esTexto(v.color) &&
+  textoOpcional(v.descripcion) &&
+  typeof v.orden === "number" && Number.isFinite(v.orden) &&
+  typeof v.predeterminado === "boolean" &&
+  esMarca(v.modificado);
+
+const esGasto = (v: unknown): v is Gasto =>
+  esObjeto(v) &&
+  esTexto(v.id) && v.id !== "" &&
+  esTexto(v.fecha) && esFechaValida(v.fecha) &&
+  esCentavos(v.monto) && v.monto > 0 &&
+  esTexto(v.tipoId) &&
+  textoOpcional(v.descripcion) &&
+  typeof v.reposicion === "boolean" &&
+  esMarca(v.modificado);
+
+const esPresupuesto = (v: unknown): v is PresupuestoMensual => {
+  if (!esObjeto(v)) return false;
+  if (!esTexto(v.id) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(v.id) || !esMarca(v.modificado)) return false;
+  for (const lista of [v.ingresos, v.ahorros, v.inversiones]) {
+    if (!Array.isArray(lista) || !lista.every(esPartida)) return false;
+  }
+  if (!esObjeto(v.proyectados) || !Object.values(v.proyectados).every(esCentavos)) return false;
+  return totalPresupuesto(v as PresupuestoMensual).saldoLibre >= 0;
+};
+
+const ENTIDADES: readonly EntidadEliminada[] = ["gasto", "tipo", "presupuesto"];
+const esEliminado = (v: unknown): v is RegistroEliminado =>
+  esObjeto(v) && ENTIDADES.includes(v.entidad as EntidadEliminada) && esTexto(v.id) && esMarca(v.eliminado);
+
+const idsUnicos = (lista: readonly { id: string }[]): boolean => new Set(lista.map((x) => x.id)).size === lista.length;
+
+export const validarRespaldo = (
+  texto: string,
+  tiposLocales: readonly TipoGasto[],
+): { ok: true; respaldo: Respaldo } | { ok: false; mensaje: string } => {
+  const invalido = { ok: false as const, mensaje: MENSAJE_RESPALDO_INVALIDO };
+  let json: unknown;
+  try {
+    json = JSON.parse(texto);
+  } catch {
+    return invalido;
+  }
+  if (!esObjeto(json) || json.app !== "HomePaymentControl" || json.tipoArchivo !== "respaldo") return invalido;
+  if (typeof json.version !== "number" || !Number.isInteger(json.version) || json.version < 1) return invalido;
+  if (json.version > VERSION_ESQUEMA) return { ok: false, mensaje: `${MENSAJE_RESPALDO_INVALIDO}. ${MENSAJE_ACTUALIZAR_APP}` };
+  if (!esMarca(json.creado) || !esObjeto(json.datos)) return invalido;
+
+  const { tipos, gastos, presupuestos, eliminados } = json.datos;
+  if (!Array.isArray(tipos) || !Array.isArray(gastos) || !Array.isArray(presupuestos) || !Array.isArray(eliminados)) return invalido;
+  if (!tipos.every(esTipo) || !gastos.every(esGasto) || !presupuestos.every(esPresupuesto) || !eliminados.every(esEliminado)) {
+    return invalido;
+  }
+  if (!idsUnicos(tipos) || !idsUnicos(gastos) || !idsUnicos(presupuestos)) return invalido;
+
+  const idsTipos = new Set([...tipos.map((t) => t.id), ...tiposLocales.map((t) => t.id)]);
+  if (!gastos.every((g) => idsTipos.has(g.tipoId))) return invalido;
+
+  return {
+    ok: true,
+    respaldo: {
+      app: "HomePaymentControl",
+      tipoArchivo: "respaldo",
+      version: json.version,
+      creado: json.creado,
+      datos: { tipos, gastos, presupuestos, eliminados },
+    },
+  };
+};
+
+// ---------- Combinación (FR-031, FR-032) ----------
+
+export type ResumenCombinacion = { nuevos: number; actualizados: number; sinCambios: number };
+
+type ConId = { id: string; modificado: MarcaTiempo };
+type Version<T> = { registro: T; marca: MarcaTiempo } | { registro: null; marca: MarcaTiempo } | undefined;
+
+const ultimaVersion = <T extends ConId>(registros: Map<string, T>, eliminados: Map<string, MarcaTiempo>, id: string): Version<T> => {
+  const registro = registros.get(id);
+  const eliminado = eliminados.get(id);
+  if (registro && eliminado) {
+    return eliminado > registro.modificado ? { registro: null, marca: eliminado } : { registro, marca: registro.modificado };
+  }
+  if (registro) return { registro, marca: registro.modificado };
+  if (eliminado) return { registro: null, marca: eliminado };
+  return undefined;
+};
+
+const indexar = <T extends { id: string }>(lista: readonly T[]): Map<string, T> => new Map(lista.map((x) => [x.id, x]));
+
+const eliminadosDe = (lista: readonly RegistroEliminado[], entidad: EntidadEliminada): Map<string, MarcaTiempo> => {
+  const mapa = new Map<string, MarcaTiempo>();
+  for (const e of lista) {
+    if (e.entidad !== entidad) continue;
+    const previo = mapa.get(e.id);
+    if (!previo || e.eliminado > previo) mapa.set(e.id, e.eliminado);
+  }
+  return mapa;
+};
+
+const combinarEntidad = <T extends ConId>(
+  entidad: EntidadEliminada,
+  locales: readonly T[],
+  localesEliminados: readonly RegistroEliminado[],
+  externos: readonly T[],
+  externosEliminados: readonly RegistroEliminado[],
+  resumen: ResumenCombinacion,
+): { registros: T[]; eliminados: RegistroEliminado[] } => {
+  const mapaLocal = indexar(locales);
+  const mapaExterno = indexar(externos);
+  const elimLocal = eliminadosDe(localesEliminados, entidad);
+  const elimExterno = eliminadosDe(externosEliminados, entidad);
+  const ids = new Set([...mapaLocal.keys(), ...elimLocal.keys(), ...mapaExterno.keys(), ...elimExterno.keys()]);
+
+  const registros: T[] = [];
+  const eliminados: RegistroEliminado[] = [];
+  for (const id of ids) {
+    const local = ultimaVersion(mapaLocal, elimLocal, id);
+    const externo = ultimaVersion(mapaExterno, elimExterno, id);
+    const ganaExterno = externo !== undefined && (local === undefined || externo.marca > local.marca);
+    const ganador = ganaExterno ? externo : local;
+    if (!ganador) continue;
+
+    if (ganador.registro) registros.push(ganador.registro);
+    else eliminados.push({ entidad, id, eliminado: ganador.marca });
+
+    const algunRegistro = Boolean(local?.registro || externo?.registro);
+    if (!algunRegistro) continue;
+    if (!ganaExterno) resumen.sinCambios += 1;
+    else if (local?.registro) resumen.actualizados += 1;
+    else if (ganador.registro) resumen.nuevos += 1;
+  }
+  return { registros, eliminados };
+};
+
+/** Re-apunta los tipos personalizados del respaldo que coinciden por nombre con un tipo local de otro id. */
+const mapearTipos = (localesTipos: readonly TipoGasto[], externos: ContenidoRespaldo): Map<string, string> => {
+  const porId = new Set(localesTipos.map((t) => t.id));
+  const porNombre = new Map(localesTipos.map((t) => [normalizarNombre(t.nombre), t.id]));
+  const mapa = new Map<string, string>();
+  for (const t of externos.tipos) {
+    if (porId.has(t.id)) continue;
+    const local = porNombre.get(normalizarNombre(t.nombre));
+    if (local) mapa.set(t.id, local);
+  }
+  return mapa;
+};
+
+const reapuntarProyectados = (proyectados: Record<string, Centavos>, destino: (id: string) => string): Record<string, Centavos> => {
+  const resultado: Record<string, Centavos> = {};
+  for (const [tipoId, monto] of Object.entries(proyectados)) {
+    const id = destino(tipoId);
+    resultado[id] = (resultado[id] ?? 0) + monto;
+  }
+  return resultado;
+};
+
+const reapuntar = (externo: ContenidoRespaldo, mapa: Map<string, string>): ContenidoRespaldo => {
+  if (mapa.size === 0) return externo;
+  const destino = (id: string) => mapa.get(id) ?? id;
+  return {
+    tipos: externo.tipos.map((t) => ({ ...t, id: destino(t.id) })),
+    gastos: externo.gastos.map((g) => ({ ...g, tipoId: destino(g.tipoId) })),
+    presupuestos: externo.presupuestos.map((p) => ({ ...p, proyectados: reapuntarProyectados(p.proyectados, destino) })),
+    eliminados: externo.eliminados.map((e) => (e.entidad === "tipo" ? { ...e, id: destino(e.id) } : e)),
+  };
+};
+
+const TIPO_RESERVA = "otros";
+
+/**
+ * Combina el respaldo con los datos locales: por cada registro gana la versión más reciente
+ * (una eliminación cuenta como versión). Los presupuestos se toman completos.
+ * No modifica `catalogoConfirmado`.
+ */
+export const combinar = (local: Datos, respaldo: Respaldo): { resultado: Datos; resumen: ResumenCombinacion } => {
+  const resumen: ResumenCombinacion = { nuevos: 0, actualizados: 0, sinCambios: 0 };
+  const externo = reapuntar(respaldo.datos, mapearTipos(local.tipos, respaldo.datos));
+
+  const tipos = combinarEntidad("tipo", local.tipos, local.eliminados, externo.tipos, externo.eliminados, resumen);
+  const gastos = combinarEntidad("gasto", local.gastos, local.eliminados, externo.gastos, externo.eliminados, resumen);
+  const presupuestos = combinarEntidad("presupuesto", local.presupuestos, local.eliminados, externo.presupuestos, externo.eliminados, resumen);
+
+  // Un gasto nuevo del respaldo puede apuntar a un tipo que aquí se eliminó después: pasa a "otros"
+  // para no dejar registros huérfanos (el tipo "otros" es predeterminado y siempre existe).
+  const idsTipos = new Set(tipos.registros.map((t) => t.id));
+  const destino = (id: string) => (idsTipos.has(id) ? id : TIPO_RESERVA);
+
+  return {
+    resultado: {
+      ...local,
+      tipos: tipos.registros.sort((a, b) => a.orden - b.orden),
+      gastos: gastos.registros.map((g) => (idsTipos.has(g.tipoId) ? g : { ...g, tipoId: TIPO_RESERVA })),
+      presupuestos: presupuestos.registros
+        .map((p) => (Object.keys(p.proyectados).every((id) => idsTipos.has(id)) ? p : { ...p, proyectados: reapuntarProyectados(p.proyectados, destino) }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+      eliminados: [...tipos.eliminados, ...gastos.eliminados, ...presupuestos.eliminados],
+    },
+    resumen,
+  };
+};

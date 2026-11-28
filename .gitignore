@@ -1,0 +1,85 @@
+# =============================================================
+# homepay-mobile-spec — Expo / React Native + Spec Kit
+# Applies to the whole repo (mobile/ also has its own .gitignore)
+# =============================================================
+
+# ---------- Dependencies ----------
+node_modules/
+.pnp
+.pnp.js
+.yarn/*
+!.yarn/patches
+!.yarn/releases
+
+# ---------- Expo ----------
+.expo/
+.expo-shared/
+dist/
+web-build/
+expo-env.d.ts
+
+# ---------- Generated native projects (Expo prebuild / CNG) ----------
+**/ios/
+**/android/
+.kotlin/
+
+# ---------- Build artifacts / EAS ----------
+*.apk
+*.aab
+*.ipa
+*.app
+*.dSYM.zip
+build/
+
+# ---------- Signing keys and certificates (never commit) ----------
+*.jks
+*.keystore
+!debug.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.orig.*
+google-services.json
+GoogleService-Info.plist
+
+# ---------- Environment variables ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Metro / caches ----------
+.metro-health-check*
+.cache/
+.eslintcache
+*.tsbuildinfo
+
+# ---------- Tests ----------
+coverage/
+.jest-cache/
+
+# ---------- Logs ----------
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+pnpm-debug.*
+
+# ---------- Editors ----------
+.idea/
+*.swp
+*.swo
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# ---------- Operating systems ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# ---------- Claude Code (local settings only) ----------
+.claude/settings.local.json
+**/.claude/settings.local.json

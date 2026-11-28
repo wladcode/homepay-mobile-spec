@@ -1,0 +1,88 @@
+import { router } from "expo-router";
+import { useState } from "react";
+
+import { compartirRespaldo, elegirArchivoRespaldo } from "../../src/datos/almacen";
+import { useDatos } from "../../src/datos/contexto";
+import { combinar, validarRespaldo } from "../../src/logica/respaldo";
+import { Boton, Pantalla, Seccion } from "../../src/ui/controles";
+import { mostrarDialogo } from "../../src/ui/dialogo";
+import { Tarjeta } from "../../src/ui/Tarjeta";
+import { Texto } from "../../src/ui/Texto";
+
+export default function PantallaAjustes() {
+  const { datos, reemplazarDatos } = useDatos();
+  const [ocupado, setOcupado] = useState<"respaldo" | "restaurar" | null>(null);
+
+  const generar = async () => {
+    setOcupado("respaldo");
+    try {
+      await compartirRespaldo(datos);
+    } catch {
+      mostrarDialogo("No se pudo generar el respaldo", "Ocurrió un problema al crear el archivo. Intenta de nuevo.");
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const restaurar = async () => {
+    setOcupado("restaurar");
+    let texto: string | null;
+    try {
+      texto = await elegirArchivoRespaldo();
+    } catch {
+      texto = "";
+    } finally {
+      setOcupado(null);
+    }
+    if (texto === null) return;
+
+    const validacion = validarRespaldo(texto, datos.tipos);
+    if (!validacion.ok) {
+      mostrarDialogo("Respaldo no válido", validacion.mensaje);
+      return;
+    }
+    const { resultado, resumen } = combinar(datos, validacion.respaldo);
+    mostrarDialogo(
+      "Restaurar respaldo",
+      `Se agregarán ${resumen.nuevos} registros nuevos, se actualizarán ${resumen.actualizados} y ${resumen.sinCambios} quedan sin cambios. ¿Restaurar?`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Restaurar",
+          onPress: () => {
+            reemplazarDatos(resultado);
+            mostrarDialogo("Respaldo restaurado", "Los datos del respaldo se combinaron con los de este teléfono.");
+          },
+        },
+      ],
+    );
+  };
+
+  return (
+    <Pantalla>
+      <Seccion titulo="Catálogo de tipos de gasto">
+        <Tarjeta>
+          <Texto>Agrega tipos propios, cambia colores, descripciones y el orden de los tipos.</Texto>
+          {!datos.catalogoConfirmado ? <Texto nivel="secundario">El catálogo aún no está confirmado.</Texto> : null}
+        </Tarjeta>
+        <Boton titulo="Abrir catálogo" variante="secundario" onPress={() => router.push("/catalogo")} />
+        {!datos.catalogoConfirmado ? <Boton titulo="Revisar y confirmar catálogo" onPress={() => router.push("/confirmar-catalogo")} /> : null}
+      </Seccion>
+
+      <Seccion titulo="Respaldo">
+        <Tarjeta>
+          <Texto>
+            El respaldo es un archivo con todo tu catálogo, gastos y presupuestos de todos los años. Al generarlo, eliges dónde
+            guardarlo (Drive, correo, Archivos…).
+          </Texto>
+          <Texto>Al restaurar, los datos del archivo se combinan con los de este teléfono, sin duplicados. Antes de aplicar verás un resumen.</Texto>
+          <Texto nivel="secundario">
+            El respaldo no tiene contraseña. Tus datos solo salen del teléfono si tú compartes el archivo.
+          </Texto>
+        </Tarjeta>
+        <Boton titulo="Generar respaldo" onPress={generar} deshabilitado={ocupado !== null} cargando={ocupado === "respaldo"} />
+        <Boton titulo="Restaurar respaldo" variante="secundario" onPress={restaurar} deshabilitado={ocupado !== null} cargando={ocupado === "restaurar"} />
+      </Seccion>
+    </Pantalla>
+  );
+}
