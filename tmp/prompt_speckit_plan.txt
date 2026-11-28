@@ -1,0 +1,5 @@
+/speckit.plan
+Prioriza la simplicidad por encima de todo, segun la constitucion.
+Es una version 1 que debe poder generar una aplicacion mobile enseguida
+No añadas infraestructura que la spec no necesite (sin cuentas de usuario, sin base de datos en la nube en esta version)
+Explica las decisiones importantes en lenguaje de negocio.

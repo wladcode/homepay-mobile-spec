@@ -1,0 +1,4 @@
+Línea base (antes del rediseño) — 2026-11-27
+npm test:        8 suites, 132 pruebas, todas pasan
+npm run lint:    sin errores
+npx tsc --noEmit: sin errores (exit 0)
