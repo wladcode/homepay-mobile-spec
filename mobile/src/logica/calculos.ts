@@ -214,6 +214,19 @@ export const avisoTipo = (proyectado: Centavos | undefined, real: Centavos): Avi
   return null;
 };
 
+export type EstadoAvance = "bien" | "atencion" | "superado";
+export type Avance = { porcentaje: number; estado: EstadoAvance };
+
+/**
+ * Avance del gasto real del mes frente al total proyectado (spec 002, FR-017): porcentaje entero
+ * truncado y estado con los mismos umbrales que avisoTipo. Sin proyectado → null. No se guarda.
+ */
+export const avancePresupuesto = (real: Centavos, proyectado: Centavos | undefined): Avance | null => {
+  if (proyectado === undefined || proyectado === 0) return null;
+  const estado: EstadoAvance = real > proyectado ? "superado" : real * 100 >= proyectado * 80 ? "atencion" : "bien";
+  return { porcentaje: Math.trunc((real * 100) / proyectado), estado };
+};
+
 export const textoAviso = (aviso: Exclude<Aviso, null>, nombreTipo: string): string => {
   if (aviso === "ochenta") return `80% alcanzado en ${nombreTipo}`;
   if (aviso === "superado") return `Presupuesto superado en ${nombreTipo}`;

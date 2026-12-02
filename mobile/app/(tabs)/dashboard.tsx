@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useDatos } from "../../src/datos/contexto";
@@ -22,20 +22,22 @@ import {
   hoy,
   mesDe,
   mesId,
-  NOMBRES_MES,
   nombreMes,
   primerDiaMes,
   sumarDias,
 } from "../../src/logica/fechas";
-import { Aviso, Nota } from "../../src/ui/Aviso";
+import { Aviso, AvisoPresupuesto } from "../../src/ui/Aviso";
 import { Barras } from "../../src/ui/Barras";
-import { BotonIcono, Chip, Etiqueta, FilaChips, Pantalla, Seccion } from "../../src/ui/controles";
+import { CifraProtagonista } from "../../src/ui/CifraProtagonista";
+import { BotonIcono, Etiqueta, Pantalla, Seccion } from "../../src/ui/controles";
+import { EstadoVacio, MENSAJE_ANIO_VACIO, MENSAJE_PERIODO_VACIO, MENSAJE_SIN_DATOS } from "../../src/ui/EstadoVacio";
 import { Monto } from "../../src/ui/Monto";
-import { SinDatos } from "../../src/ui/SinDatos";
+import { Segmentado } from "../../src/ui/Segmentado";
 import { CeldaNumero, CeldaPrincipal, EncabezadoTabla, FilaTabla } from "../../src/ui/Tabla";
 import { Tarjeta } from "../../src/ui/Tarjeta";
 import { Texto } from "../../src/ui/Texto";
-import { colorDiferencia, colores, espacio } from "../../src/ui/tema";
+import { colorDiferencia, espacio } from "../../src/ui/tema";
+import { TiraMeses } from "../../src/ui/TiraMeses";
 import { Total } from "../../src/ui/Total";
 
 const PERIODOS: { valor: TipoPeriodoSimple; titulo: string }[] = [
@@ -62,7 +64,7 @@ const TablaComparativa = ({ comparativa }: { comparativa: Comparativa }) => {
         return (
           <FilaTabla key={f.tipo?.id ?? ""}>
             <CeldaPrincipal>
-              <Texto style={estilos.negrita}>{f.tipo?.nombre}</Texto>
+              <Texto peso="medio">{f.tipo?.nombre}</Texto>
               {f.valores.map((v, i) => (
                 <View key={comparativa.columnas[i]} style={estilos.valorFila}>
                   <Texto nivel="secundario" style={estilos.flex}>
@@ -75,7 +77,7 @@ const TablaComparativa = ({ comparativa }: { comparativa: Comparativa }) => {
             {dos && dif ? (
               <CeldaNumero>
                 <Monto centavos={dif.monto} color={colorDiferencia(dif.monto)} />
-                <Texto nivel="secundario" style={{ color: colorDiferencia(dif.monto), textAlign: "right" }}>
+                <Texto nivel="secundario" cifras style={{ color: colorDiferencia(dif.monto), textAlign: "right" }}>
                   {textoPorcentaje(dif.porcentaje)}
                 </Texto>
               </CeldaNumero>
@@ -91,9 +93,11 @@ const TablaComparativa = ({ comparativa }: { comparativa: Comparativa }) => {
             const dif = comparativa.diferencia({ valores: comparativa.total });
             return dif ? (
               <View accessible accessibilityLabel={`Diferencia: ${formatearMonto(dif.monto)}, ${textoPorcentaje(dif.porcentaje)}`} style={estilos.valorFila}>
-                <Texto style={[estilos.flex, estilos.negrita]}>Diferencia</Texto>
-                <Monto centavos={dif.monto} color={colorDiferencia(dif.monto)} negrita />
-                <Texto style={{ color: colorDiferencia(dif.monto) }}>{textoPorcentaje(dif.porcentaje)}</Texto>
+                <Texto peso="medio" style={estilos.flex}>
+                  Diferencia
+                </Texto>
+                <Monto centavos={dif.monto} color={colorDiferencia(dif.monto)} />
+                <Texto cifras style={{ color: colorDiferencia(dif.monto) }}>{textoPorcentaje(dif.porcentaje)}</Texto>
               </View>
             ) : null;
           })()
@@ -108,22 +112,22 @@ export default function PantallaDashboard() {
   const [fecha, setFecha] = useState(() => fechaInicial(anioSeleccionado));
   const [meses, setMeses] = useState(() => mesesIniciales(anioSeleccionado));
 
-  useEffect(() => {
+  // Al cambiar de año se reinicia la selección (se ajusta durante el render, sin efecto).
+  const [anioPrevio, setAnioPrevio] = useState(anioSeleccionado);
+  if (anioPrevio !== anioSeleccionado) {
+    setAnioPrevio(anioSeleccionado);
     setFecha(fechaInicial(anioSeleccionado));
     setMeses(mesesIniciales(anioSeleccionado));
-  }, [anioSeleccionado]);
+  }
 
   const rango = rangoPeriodo(periodo, fecha, anioSeleccionado);
   const { desde: desdeRango, hasta: hastaRango } = rango;
-  const filas = useMemo(
-    () => resumenPorTipo(filtrarGastos(datos.gastos, { desde: desdeRango, hasta: hastaRango, reposicion: "todos" }), datos.tipos),
-    [datos.gastos, datos.tipos, desdeRango, hastaRango],
-  );
+  const filas = resumenPorTipo(filtrarGastos(datos.gastos, { desde: desdeRango, hasta: hastaRango, reposicion: "todos" }), datos.tipos);
   const totales = totalizar(filas);
-  const comparativa = useMemo(() => comparativaMeses(datos, meses), [datos, meses]);
-  const anual = useMemo(() => comparativaAnual(datos, anioSeleccionado), [datos, anioSeleccionado]);
+  const comparativa = comparativaMeses(datos, meses);
+  const anual = comparativaAnual(datos, anioSeleccionado);
   const mesAvisos = mesDe(fecha);
-  const avisos = useMemo(() => avisosDelMes(datos, mesAvisos), [datos, mesAvisos]);
+  const avisos = avisosDelMes(datos, mesAvisos);
   const tienePresupuesto = datos.presupuestos.some((p) => p.id === mesAvisos);
 
   const textoRango =
@@ -152,35 +156,28 @@ export default function PantallaDashboard() {
 
   return (
     <Pantalla>
-      <Seccion titulo="Total por tipo">
-        <FilaChips>
-          {PERIODOS.map((p) => (
-            <Chip key={p.valor} titulo={p.titulo} activo={periodo === p.valor} onPress={() => setPeriodo(p.valor)} />
-          ))}
-        </FilaChips>
-        <View style={estilos.navegacion}>
-          <BotonIcono icono="◀" etiqueta="Periodo anterior" deshabilitado={rango.desde <= `${anioSeleccionado}-01-01`} onPress={() => mover(-1)} />
-          <Texto style={estilos.rango}>{textoRango}</Texto>
-          <BotonIcono icono="▶" etiqueta="Periodo siguiente" deshabilitado={rango.hasta >= limiteFin} onPress={() => mover(1)} />
-        </View>
-        <Tarjeta>
-          {filas.length === 0 ? (
-            <SinDatos />
-          ) : (
-            <>
-              <Barras series={["Total"]} filas={filas.filter((f) => f.totalGastos > 0).map((f) => ({ etiqueta: f.tipo.nombre, color: f.tipo.color, valores: [f.totalGastos] }))} />
-              <Total etiqueta="Total del periodo" centavos={totales.totalGastos} />
-            </>
-          )}
-        </Tarjeta>
-      </Seccion>
+      <Segmentado opciones={PERIODOS} valor={periodo} onCambio={setPeriodo} etiqueta="Periodo" />
+      <View style={estilos.navegacion}>
+        <BotonIcono icono="anterior" etiqueta="Periodo anterior" deshabilitado={rango.desde <= `${anioSeleccionado}-01-01`} onPress={() => mover(-1)} />
+        <Texto peso="medio" style={estilos.rango}>
+          {textoRango}
+        </Texto>
+        <BotonIcono icono="siguiente" etiqueta="Periodo siguiente" deshabilitado={rango.hasta >= limiteFin} onPress={() => mover(1)} />
+      </View>
+      <CifraProtagonista rotulo="Total del periodo" centavos={totales.totalGastos} />
 
-      <Seccion titulo="N.º de gastos y reposiciones por tipo">
-        <Tarjeta>
-          {filas.length === 0 ? (
-            <SinDatos />
-          ) : (
-            <>
+      {filas.length === 0 ? (
+        <EstadoVacio texto={MENSAJE_PERIODO_VACIO} icono="vacio-grafico" />
+      ) : (
+        <>
+          <Seccion titulo="Total por tipo">
+            <Tarjeta>
+              <Barras series={["Total"]} filas={filas.filter((f) => f.totalGastos > 0).map((f) => ({ etiqueta: f.tipo.nombre, color: f.tipo.color, valores: [f.totalGastos] }))} />
+            </Tarjeta>
+          </Seccion>
+
+          <Seccion titulo="N.º de gastos y reposiciones por tipo">
+            <Tarjeta>
               <EncabezadoTabla columnas={["Tipo", "Gastos", "Reposiciones", "Monto repos."]} />
               {filas.map((f, i) => (
                 <FilaTabla key={f.tipo.id} ultima={i === filas.length - 1}>
@@ -188,45 +185,44 @@ export default function PantallaDashboard() {
                     <Texto>{f.tipo.nombre}</Texto>
                   </CeldaPrincipal>
                   <CeldaNumero>
-                    <Texto style={estilos.numero}>{f.numGastos}</Texto>
+                    <Texto cifras style={estilos.numero}>
+                      {f.numGastos}
+                    </Texto>
                   </CeldaNumero>
                   <CeldaNumero>
-                    <Texto style={estilos.numero}>{f.numReposiciones}</Texto>
+                    <Texto cifras style={estilos.numero}>
+                      {f.numReposiciones}
+                    </Texto>
                   </CeldaNumero>
                   <CeldaNumero>
                     <Monto centavos={f.montoReposiciones} />
                   </CeldaNumero>
                 </FilaTabla>
               ))}
-            </>
-          )}
-        </Tarjeta>
-      </Seccion>
+            </Tarjeta>
+          </Seccion>
+        </>
+      )}
 
       <Seccion titulo="Avisos de presupuesto">
         <Texto nivel="secundario">{conMayuscula(nombreMes(mesAvisos))}</Texto>
         {!tienePresupuesto ? (
-          <Nota texto="Mes sin presupuesto" />
+          <Aviso tipo="informativo" texto="Mes sin presupuesto" />
         ) : avisos.length === 0 ? (
           <Texto nivel="secundario">Sin avisos para este mes.</Texto>
         ) : (
-          avisos.map((f) => (f.aviso ? <Aviso key={f.tipo.id} aviso={f.aviso} nombreTipo={f.tipo.nombre} /> : null))
+          avisos.map((f) => (f.aviso ? <AvisoPresupuesto key={f.tipo.id} aviso={f.aviso} nombreTipo={f.tipo.nombre} /> : null))
         )}
       </Seccion>
 
       <Seccion titulo="Comparar meses">
         <Etiqueta>Elige dos o más meses</Etiqueta>
-        <FilaChips>
-          {NOMBRES_MES.map((nombre, i) => {
-            const mes = mesId(anioSeleccionado, i + 1);
-            return <Chip key={mes} titulo={conMayuscula(nombre.slice(0, 3))} activo={meses.includes(mes)} onPress={() => alternarMes(mes)} />;
-          })}
-        </FilaChips>
+        <TiraMeses anio={anioSeleccionado} seleccion={meses} etiqueta="Meses a comparar" onCambio={alternarMes} />
         <Tarjeta>
           {meses.length < 2 ? (
             <Texto nivel="secundario">Selecciona al menos dos meses para comparar.</Texto>
           ) : !comparativa.hayDatos ? (
-            <SinDatos />
+            <EstadoVacio texto={MENSAJE_SIN_DATOS} icono="vacio-grafico" />
           ) : (
             <>
               <Barras
@@ -242,7 +238,7 @@ export default function PantallaDashboard() {
       <Seccion titulo="Vista anual">
         <Tarjeta>
           {!anual.hayDatos ? (
-            <SinDatos />
+            <EstadoVacio texto={MENSAJE_ANIO_VACIO} icono="vacio-grafico" />
           ) : (
             <>
               {anual.columnas.length === 1 ? <Texto nivel="secundario">No hay años anteriores con datos para comparar.</Texto> : null}
@@ -258,9 +254,8 @@ export default function PantallaDashboard() {
 
 const estilos = StyleSheet.create({
   flex: { flex: 1 },
-  negrita: { fontWeight: "600" },
-  navegacion: { flexDirection: "row", alignItems: "center", gap: espacio.s },
-  rango: { flex: 1, textAlign: "center", fontWeight: "600", color: colores.texto },
-  valorFila: { flexDirection: "row", alignItems: "center", gap: espacio.s },
-  numero: { textAlign: "right", fontVariant: ["tabular-nums"] },
+  navegacion: { flexDirection: "row", alignItems: "center", gap: espacio[1] },
+  rango: { flex: 1, textAlign: "center" },
+  valorFila: { flexDirection: "row", alignItems: "center", gap: espacio[2] },
+  numero: { textAlign: "right" },
 });

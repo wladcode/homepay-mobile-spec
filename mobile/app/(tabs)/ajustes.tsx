@@ -4,6 +4,7 @@ import { useState } from "react";
 import { compartirRespaldo, elegirArchivoRespaldo } from "../../src/datos/almacen";
 import { useDatos } from "../../src/datos/contexto";
 import { combinar, validarRespaldo } from "../../src/logica/respaldo";
+import { Aviso } from "../../src/ui/Aviso";
 import { Boton, Pantalla, Seccion } from "../../src/ui/controles";
 import { mostrarDialogo } from "../../src/ui/dialogo";
 import { Tarjeta } from "../../src/ui/Tarjeta";
@@ -62,26 +63,30 @@ export default function PantallaAjustes() {
     <Pantalla>
       <Seccion titulo="Catálogo de tipos de gasto">
         <Tarjeta>
-          <Texto>Agrega tipos propios, cambia colores, descripciones y el orden de los tipos.</Texto>
-          {!datos.catalogoConfirmado ? <Texto nivel="secundario">El catálogo aún no está confirmado.</Texto> : null}
+          <Texto nivel="secundario">Agrega tipos propios, cambia colores, descripciones y el orden de los tipos.</Texto>
         </Tarjeta>
+        {!datos.catalogoConfirmado ? (
+          <>
+            <Aviso tipo="advertencia" texto="El catálogo aún no está confirmado." />
+            <Boton titulo="Revisar y confirmar catálogo" variante="secundario" onPress={() => router.push("/confirmar-catalogo")} />
+          </>
+        ) : null}
         <Boton titulo="Abrir catálogo" variante="secundario" onPress={() => router.push("/catalogo")} />
-        {!datos.catalogoConfirmado ? <Boton titulo="Revisar y confirmar catálogo" onPress={() => router.push("/confirmar-catalogo")} /> : null}
       </Seccion>
 
       <Seccion titulo="Respaldo">
         <Tarjeta>
-          <Texto>
+          <Texto nivel="secundario">
             El respaldo es un archivo con todo tu catálogo, gastos y presupuestos de todos los años. Al generarlo, eliges dónde
             guardarlo (Drive, correo, Archivos…).
           </Texto>
-          <Texto>Al restaurar, los datos del archivo se combinan con los de este teléfono, sin duplicados. Antes de aplicar verás un resumen.</Texto>
+          <Texto nivel="secundario">Al restaurar, los datos del archivo se combinan con los de este teléfono, sin duplicados. Antes de aplicar verás un resumen.</Texto>
           <Texto nivel="secundario">
             El respaldo no tiene contraseña. Tus datos solo salen del teléfono si tú compartes el archivo.
           </Texto>
         </Tarjeta>
-        <Boton titulo="Generar respaldo" onPress={generar} deshabilitado={ocupado !== null} cargando={ocupado === "respaldo"} />
-        <Boton titulo="Restaurar respaldo" variante="secundario" onPress={restaurar} deshabilitado={ocupado !== null} cargando={ocupado === "restaurar"} />
+        <Boton titulo="Generar respaldo" onPress={generar} deshabilitado={ocupado === "restaurar"} cargando={ocupado === "respaldo"} />
+        <Boton titulo="Restaurar respaldo" variante="secundario" onPress={restaurar} deshabilitado={ocupado === "respaldo"} cargando={ocupado === "restaurar"} />
       </Seccion>
     </Pantalla>
   );

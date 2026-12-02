@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useDatos } from "../../src/datos/contexto";
@@ -6,15 +6,19 @@ import { exportarExcel } from "../../src/exportar/excel";
 import { esNumerica, signoCelda, textoCelda } from "../../src/exportar/formato";
 import { exportarPdf } from "../../src/exportar/pdf";
 import { ordenarTipos, type FiltroReposicion } from "../../src/logica/calculos";
-import { anioActual, conMayuscula, formatearFechaLarga, hoy, mesId, NOMBRES_MES, sumarDias } from "../../src/logica/fechas";
-import { generarReporte, TITULOS_REPORTE, type Celda, type FormatoColumna, type Periodo, type TipoReporte } from "../../src/logica/reportes";
+import { anioActual, conMayuscula, formatearFechaLarga, hoy, mesId, sumarDias } from "../../src/logica/fechas";
+import { resumenFiltros } from "../../src/logica/filtros";
+import { generarReporte, type Celda, type FormatoColumna, type Periodo, type TipoReporte } from "../../src/logica/reportes";
 import { Boton, BotonIcono, Chip, Etiqueta, FilaChips, Pantalla, Seccion } from "../../src/ui/controles";
 import { mostrarDialogo } from "../../src/ui/dialogo";
-import { MENSAJE_SIN_DATOS, SinDatos } from "../../src/ui/SinDatos";
+import { EstadoVacio, MENSAJE_SIN_DATOS } from "../../src/ui/EstadoVacio";
+import { FiltrosPlegables } from "../../src/ui/FiltrosPlegables";
+import { Segmentado } from "../../src/ui/Segmentado";
 import { FilaTabla } from "../../src/ui/Tabla";
 import { Tarjeta } from "../../src/ui/Tarjeta";
 import { Texto } from "../../src/ui/Texto";
 import { colores, espacio } from "../../src/ui/tema";
+import { TiraMeses } from "../../src/ui/TiraMeses";
 
 type TipoPeriodo = Periodo["tipo"];
 
@@ -24,6 +28,13 @@ const PERIODOS: { valor: TipoPeriodo; titulo: string }[] = [
   { valor: "mes", titulo: "Mes" },
   { valor: "rango", titulo: "Rango de meses" },
   { valor: "anio", titulo: "Año" },
+];
+
+/** Nombres cortos del segmentado (FR-036); el título completo sigue en la vista previa y los exportados. */
+const TIPOS_REPORTE: { valor: TipoReporte; titulo: string }[] = [
+  { valor: "resumen", titulo: "Resumen" },
+  { valor: "comparativa", titulo: "Comparativa" },
+  { valor: "detalle", titulo: "Detalle" },
 ];
 
 const REPOSICION: { valor: FiltroReposicion; titulo: string }[] = [
@@ -39,17 +50,13 @@ const colorCelda = (valor: Celda, formato: FormatoColumna, total: boolean): stri
   const signo = signoCelda(valor, formato);
   if (signo === "baja") return colores.exito;
   if (signo) return colores.error;
-  return total ? colores.primario : colores.texto;
+  return colores.tinta;
 };
 
-const SelectorMes = ({ etiqueta, valor, onCambio }: { etiqueta: string; valor: number; onCambio: (m: number) => void }) => (
-  <View style={{ gap: espacio.xs }}>
+const SelectorMes = ({ etiqueta, anio, valor, onCambio }: { etiqueta: string; anio: number; valor: number; onCambio: (m: number) => void }) => (
+  <View style={estilos.grupo}>
     <Etiqueta>{etiqueta}</Etiqueta>
-    <FilaChips>
-      {NOMBRES_MES.map((n, i) => (
-        <Chip key={n} titulo={conMayuscula(n.slice(0, 3))} activo={valor === i + 1} onPress={() => onCambio(i + 1)} />
-      ))}
-    </FilaChips>
+    <TiraMeses anio={anio} seleccion={mesId(anio, valor)} etiqueta={etiqueta} onCambio={(m) => onCambio(Number(m.slice(5, 7)))} />
   </View>
 );
 
@@ -65,12 +72,15 @@ export default function PantallaReportes() {
   const [reposicion, setReposicion] = useState<FiltroReposicion>("todos");
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
 
-  useEffect(() => {
+  // Al cambiar de año se reinicia la selección (se ajusta durante el render, sin efecto).
+  const [anioPrevio, setAnioPrevio] = useState(anioSeleccionado);
+  if (anioPrevio !== anioSeleccionado) {
+    setAnioPrevio(anioSeleccionado);
     setFecha(ultimaFecha(anioSeleccionado));
     setMes(mesActual(anioSeleccionado));
     setDesde(1);
     setHasta(mesActual(anioSeleccionado));
-  }, [anioSeleccionado]);
+  }
 
   const periodo: Periodo = useMemo(() => {
     switch (tipoPeriodo) {
@@ -121,38 +131,39 @@ export default function PantallaReportes() {
     }
   };
 
+  const filtros = resumenFiltros({ periodo, anio: anioSeleccionado, tipoIds, reposicion }, datos.tipos);
   const [titulo, ...meta] = reporte.encabezado;
   const filasVista = reporte.filaTotal ? [...reporte.filas, reporte.filaTotal] : reporte.filas;
 
   return (
     <Pantalla>
-      <Seccion titulo="Reporte">
-        <FilaChips>
-          {(Object.keys(TITULOS_REPORTE) as TipoReporte[]).map((t) => (
-            <Chip key={t} titulo={TITULOS_REPORTE[t]} activo={tipoReporte === t} onPress={() => setTipoReporte(t)} />
-          ))}
-        </FilaChips>
-      </Seccion>
+      <Segmentado opciones={TIPOS_REPORTE} valor={tipoReporte} onCambio={setTipoReporte} etiqueta="Tipo de reporte" />
 
-      <Seccion titulo="Filtros">
+      <FiltrosPlegables resumen={filtros.texto} hayFiltroActivo={filtros.hayFiltroActivo}>
         <Etiqueta>Periodo</Etiqueta>
-        <FilaChips>
-          {PERIODOS.map((p) => (
-            <Chip key={p.valor} titulo={p.titulo} activo={tipoPeriodo === p.valor} onPress={() => setTipoPeriodo(p.valor)} />
-          ))}
-        </FilaChips>
+        <Segmentado opciones={PERIODOS} valor={tipoPeriodo} onCambio={setTipoPeriodo} etiqueta="Periodo" />
         {tipoPeriodo === "dia" || tipoPeriodo === "semana" ? (
           <View style={estilos.navegacion}>
-            <BotonIcono icono="◀" etiqueta={tipoPeriodo === "dia" ? "Día anterior" : "Semana anterior"} onPress={() => moverFecha(tipoPeriodo === "dia" ? -1 : -7)} />
-            <Texto style={estilos.fecha}>{conMayuscula(formatearFechaLarga(fecha))}</Texto>
-            <BotonIcono icono="▶" etiqueta={tipoPeriodo === "dia" ? "Día siguiente" : "Semana siguiente"} onPress={() => moverFecha(tipoPeriodo === "dia" ? 1 : 7)} />
+            <BotonIcono
+              icono="anterior"
+              etiqueta={tipoPeriodo === "dia" ? "Día anterior" : "Semana anterior"}
+              onPress={() => moverFecha(tipoPeriodo === "dia" ? -1 : -7)}
+            />
+            <Texto peso="medio" style={estilos.fecha}>
+              {conMayuscula(formatearFechaLarga(fecha))}
+            </Texto>
+            <BotonIcono
+              icono="siguiente"
+              etiqueta={tipoPeriodo === "dia" ? "Día siguiente" : "Semana siguiente"}
+              onPress={() => moverFecha(tipoPeriodo === "dia" ? 1 : 7)}
+            />
           </View>
         ) : null}
-        {tipoPeriodo === "mes" ? <SelectorMes etiqueta="Mes" valor={mes} onCambio={setMes} /> : null}
+        {tipoPeriodo === "mes" ? <SelectorMes etiqueta="Mes" anio={anioSeleccionado} valor={mes} onCambio={setMes} /> : null}
         {tipoPeriodo === "rango" ? (
           <>
-            <SelectorMes etiqueta="Desde" valor={desde} onCambio={setDesde} />
-            <SelectorMes etiqueta="Hasta" valor={hasta} onCambio={setHasta} />
+            <SelectorMes etiqueta="Desde" anio={anioSeleccionado} valor={desde} onCambio={setDesde} />
+            <SelectorMes etiqueta="Hasta" anio={anioSeleccionado} valor={hasta} onCambio={setHasta} />
           </>
         ) : null}
 
@@ -170,14 +181,14 @@ export default function PantallaReportes() {
             <Chip key={r.valor} titulo={r.titulo} activo={reposicion === r.valor} onPress={() => setReposicion(r.valor)} />
           ))}
         </FilaChips>
-      </Seccion>
+      </FiltrosPlegables>
 
       <Seccion titulo="Vista previa">
         <Tarjeta>
-          <Texto style={estilos.titulo}>{titulo}</Texto>
+          <Texto nivel="tituloSeccion">{titulo}</Texto>
           <Texto nivel="secundario">{meta.join(" · ")}</Texto>
           {reporte.vacio ? (
-            <SinDatos />
+            <EstadoVacio texto={MENSAJE_SIN_DATOS} icono="vacio-lista" />
           ) : (
             filasVista.map((fila, i) => {
               const esTotal = reporte.filaTotal !== null && i === filasVista.length - 1;
@@ -189,7 +200,7 @@ export default function PantallaReportes() {
                       const textoValor = textoCelda(valor, formato);
                       if (c === 0) {
                         return (
-                          <Texto key={c} style={[estilos.principal, esTotal && { color: colores.primario }]}>
+                          <Texto key={c} peso="medio">
                             {textoValor}
                           </Texto>
                         );
@@ -200,11 +211,9 @@ export default function PantallaReportes() {
                             {reporte.columnas[c]}
                           </Texto>
                           <Texto
-                            style={[
-                              esNumerica(formato) && estilos.numero,
-                              esTotal && estilos.negrita,
-                              { color: colorCelda(valor, formato, esTotal), flexShrink: 1 },
-                            ]}
+                            cifras={esNumerica(formato)}
+                            peso={esTotal ? "fuerte" : undefined}
+                            style={[esNumerica(formato) && estilos.numero, { color: colorCelda(valor, formato, esTotal), flexShrink: 1 }]}
                           >
                             {textoValor}
                           </Texto>
@@ -219,12 +228,12 @@ export default function PantallaReportes() {
         </Tarjeta>
       </Seccion>
 
-      <Boton titulo="Exportar PDF" onPress={() => exportar("pdf")} deshabilitado={exportando !== null} cargando={exportando === "pdf"} />
+      <Boton titulo="Exportar PDF" onPress={() => exportar("pdf")} deshabilitado={exportando !== null && exportando !== "pdf"} cargando={exportando === "pdf"} />
       <Boton
         titulo="Exportar Excel"
         variante="secundario"
         onPress={() => exportar("xlsx")}
-        deshabilitado={exportando !== null}
+        deshabilitado={exportando !== null && exportando !== "xlsx"}
         cargando={exportando === "xlsx"}
       />
     </Pantalla>
@@ -233,12 +242,10 @@ export default function PantallaReportes() {
 
 const estilos = StyleSheet.create({
   flex: { flex: 1 },
-  navegacion: { flexDirection: "row", alignItems: "center", gap: espacio.s },
-  fecha: { flex: 1, textAlign: "center", fontWeight: "600" },
-  titulo: { fontWeight: "700", color: colores.primario },
-  principal: { fontWeight: "600" },
-  total: { borderTopWidth: 1.5, borderTopColor: colores.primario, paddingTop: espacio.s },
-  linea: { flexDirection: "row", alignItems: "center", gap: espacio.s },
-  numero: { fontVariant: ["tabular-nums"], textAlign: "right" },
-  negrita: { fontWeight: "700" },
+  grupo: { gap: espacio[2] },
+  navegacion: { flexDirection: "row", alignItems: "center", gap: espacio[1] },
+  fecha: { flex: 1, textAlign: "center" },
+  total: { borderTopWidth: 1, borderTopColor: colores.borde, paddingTop: espacio[2] },
+  linea: { flexDirection: "row", alignItems: "center", gap: espacio[2] },
+  numero: { textAlign: "right" },
 });

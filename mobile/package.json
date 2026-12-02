@@ -55,6 +55,9 @@
     "preset": "jest-expo",
     "testMatch": [
       "<rootDir>/tests/**/*.test.ts"
+    ],
+    "setupFiles": [
+      "<rootDir>/tests/configurar.ts"
     ]
   }
 }

@@ -1,124 +1,127 @@
-# Contrato: guía visual (`mobile/src/ui/tema.ts`)
+# Contrato: guía visual (`mobile/src/ui/tema.ts`) — "Cuaderno cálido"
 
-Interfaz interna que deben usar las pantallas (`app/`), los componentes (`src/ui/`) y los
-exportadores (`src/exportar/`). Es la "única fuente" exigida por FR-005, FR-007 y FR-008.
+Interfaz interna que usan las pantallas (`app/`), los componentes (`src/ui/`) y los exportadores
+(`src/exportar/`). **Ningún otro archivo define colores, tamaños, familias ni espacios** (FR-006). Las
+únicas excepciones con hex literales son `src/datos/modelo.ts` (colores de categorías, que son datos)
+y `src/exportar/fuentesPdf.ts` (generado). Reemplaza al contrato azul marino del 2026-11-27.
 
-## Reglas de uso (verificables con búsqueda en el código)
+## 1. `colores` (Tabla 1 de la spec, valores exactos)
 
-1. Ningún archivo de `app/`, `src/ui/` (salvo `tema.ts`) ni `src/exportar/` contiene literales
-   de color (`#…`, `rgb(`). Excepciones: el color de un tipo de gasto que llega como dato
-   (`tipo.color`) y los íconos emoji actuales de las pestañas, que no se cambian (FR-006).
-2. Ningún `fontSize` literal: solo `texto.<nivel>`.
-3. Ningún `padding*/margin*/gap` numérico literal distinto de `0`: solo `espacio.<clave>`.
-4. El CSS del PDF solo usa `var(--…)`; los valores aparecen únicamente en el `:root` generado por
-   `variablesCss()`.
-5. No se importa `Text` de `react-native` fuera de `src/ui/Texto.tsx`: todo texto usa `Texto`,
-   que pone el tope de 130% (FR-007, research D19).
-6. No se llama a `Alert.alert` en `app/` ni en `src/ui/`: se usa `mostrarDialogo` (FR-021, D16).
-   Única excepción: `src/datos/contexto.tsx`, que no se toca.
-7. `numberOfLines` y `ellipsizeMode` solo aparecen en `src/ui/Barras.tsx` (nombre del tipo, D21).
-8. Los únicos hex fuera de `tema.ts` son copias en `app.json` (splash = `colores.primario`;
-   ícono adaptativo = `tono(primario, 0.14)`) y en `assets/expo.icon/icon.json` (=
-   `colores.primario`). `tema.test.ts` comprueba que coinciden
-   (D17).
+| Token | Hex | Uso permitido |
+|-------|-----|---------------|
+| `fondo` | `#FAF7F2` | Fondo de todas las pantallas y cabeceras; filas alternas del PDF |
+| `superficie` | `#FFFDF9` | Tarjetas, barra inferior, diálogos, hojas, campos |
+| `superficieHundida` | `#F2ECE3` | Chips/segmentos en reposo, insignias, presionado, deshabilitado, pista de la barra de avance, `th` del PDF |
+| `tinta` | `#1F1B16` | Texto principal, cifras, chip/segmento seleccionado, encabezados del Excel |
+| `tintaSecundaria` | `#5E554B` | Texto secundario, etiquetas, íconos inactivos |
+| `tintaTenue` | `#857A6E` | **Solo** texto e íconos deshabilitados e ícono de estado vacío (los marcadores de posición van en `tintaSecundaria`) |
+| `borde` | `#E8DFD3` | Bordes de tarjeta, separadores, línea de totales (decorativos) |
+| `bordeControl` | `#8F8273` | Borde de campos y botones en contorno |
+| `acento` | `#C2410C` | Botón principal, pestaña activa, enlaces de acción, indicador de carga, línea del PDF, splash/ícono |
+| `acentoOscuro` | `#9A3412` | Terracota como texto/ícono sobre `superficieHundida`/`acentoSuave` (incluido el ícono de la pestaña activa sobre su píldora); principal presionado |
+| `acentoSuave` | `#F6E3D8` | Píldora de la pestaña activa (solo detrás del ícono), fondo del aviso informativo |
+| `exito` | `#4A6150` | Texto/ícono "dentro del presupuesto", saldo libre ≥ 0, disminución del gasto |
+| `exitoRelleno` | `#5F7A61` | **Solo** barras y rellenos |
+| `exitoSuave` | `#E3EAE1` | Fondo del aviso positivo (reservado; hoy sin uso) |
+| `advertencia` | `#8A5A00` | Aviso 80 %, catálogo sin confirmar, barra de avance ≥ 80 % |
+| `advertenciaSuave` | `#F5E9CF` | Fondo del aviso de advertencia |
+| `error` | `#A8321E` | Superado, negativos, aumento del gasto, acciones destructivas, errores de campo |
+| `errorSuave` | `#F6DEDA` | Fondo del aviso de error |
 
-## Exportaciones
+Blanco puro (`#FFFFFF`, constante interna `BLANCO`) solo como fondo del PDF y como texto sobre
+`acento`, `tinta` (Excel) y colores de categoría. **No hay azul** fuera de los colores de categoría.
 
-```ts
-colores: {
-  primario, acento, texto, textoSecundario, fondo, superficie, exito, advertencia, error
-}
-tono(color: string, intensidad: number /* 0..1, proporción del color sobre blanco */): string
-rampaSeries(n: number): string[]          // n tonos de primario, intensidad 0,6 → 1,0 (claro → oscuro); n=1 → [primario]
-bordeCampo: string                        // tono(texto, 0.5) = "#8D8F92", ≥ 3:1 sobre superficie (FR-017, D20)
-colorDiferencia(d: number): string        // comparativa: d > 0 → error, d < 0 → exito, 0 → texto (D18)
-escalaMaximaTexto: 1.3                    // tope del tamaño de letra del sistema (D19)
-textoSobre(color: string): string         // "#FFFFFF" o colores.texto, el de mayor contraste (FR-017)
-argb(color: string): string               // "#1F3A5F" → "FF1F3A5F" para estilos de Excel
-texto: Record<"tituloPantalla" | "tituloSeccion" | "total" | "normal" | "secundario",
-              { tamano: number; peso: "400" | "600" | "700"; tamanoPdf: number }>
-espacio: { xs: 4; s: 8; m: 12; l: 16; xl: 24; xxl: 32 }
-radio:   { s: 6; m: 10 }
-tactil:  44
-variablesCss(): string                     // ":root{--color-primario:#1F3A5F;…;--texto-total:11pt;…;--espacio-m:12px}"
-```
+## 2. Derivados y funciones
 
-Nombres de las variables CSS: `--color-<token>`, `--color-<token>-suave` (tono 0,12),
-`--borde` (texto 0,18), `--fila-alterna` (primario 0,04), `--texto-<nivel>` (pt),
-`--peso-<nivel>`, `--espacio-<clave>` (px).
+| Nombre | Firma / valor | Regla |
+|--------|---------------|-------|
+| `mezclar` | `(color, base, proporcion) => hex` | `color·p + base·(1−p)` por canal |
+| `rampaSeries` | `(n) => hex[]` | `mezclar(tinta, fondo, 0,55 → 1,0)`; claro = periodo más antiguo; `n = 1` → `[tinta]`; el más claro ≥ 3:1 sobre `fondo` |
+| `filaAlterna` | `fondo` | PDF |
+| `velo` | `tinta` al 40 % | detrás de diálogos y hojas |
+| `sombra` | una sola, cálida y difusa | solo diálogos y hojas (`shadowColor: tinta`, opacidad baja, radio grande; `elevation` en Android) |
+| `contraste` | `(a, b) => número` | fórmula WCAG |
+| `textoSobre` | `(color) => BLANCO \| tinta` | el de mayor contraste (FR-009) |
+| `argb` | `(hex) => "FFRRGGBB"` | Excel |
+| `colorMonto` | `(centavos, normal = tinta)` | negativo → `error` (FR-021) |
+| `colorDiferencia` | `(d)` | `d > 0` → `error`, `d < 0` → `exito`, 0 → `tinta` |
+| `colorSaldoLibre` | `(centavos)` | `< 0` → `error`, si no `exito` |
+| `colorAvance` | `(estado)` | `bien` → `exitoRelleno`, `atencion` → `advertencia`, `superado` → `error` |
 
-## Jerarquía visual (FR-009…FR-013)
+## 3. `tipografia` (Tabla 3)
 
-| Elemento | Estilo |
-|----------|--------|
-| Título de pantalla | Lo pone la cabecera de navegación (Expo Router y pestañas), estilizada en los `_layout.tsx`: `texto.tituloPantalla`, color `texto`, fondo `superficie`. No hay componente propio (research D6) |
-| Título de sección | `Seccion`: `texto.tituloSeccion`, color `primario`, margen superior `espacio.xl`, inferior `espacio.s`; `accessibilityRole="header"` (FR-019) |
-| Tarjeta / tabla | fondo `superficie`, borde `tono(texto, 0.18)`, radio `radio.m`, relleno `espacio.l` |
-| Encabezado de tabla/lista | `texto.secundario` peso 600, color `textoSecundario`, línea inferior `borde` |
-| Fila | `texto.normal`, separación vertical `espacio.m`, línea divisoria `borde` |
-| Monto | alineado a la derecha, cifras tabulares, formato `$1.234,56`, nunca acortado (`flexShrink: 0`); negativo (`-$45,00`) en `error` salvo que se pase `color` (saldo libre: `≥ 0` en `exito`; comparativa: `colorDiferencia`) (D18) |
-| Total | `texto.total`, color `primario` (`error` si es negativo; prop `color` opcional, D18), línea superior `primario` de 1,5 px; un solo elemento accesible con etiqueta `"<etiqueta>: <monto>"` (FR-019) |
-| Etiqueta de campo | `texto.secundario` peso 600, color `textoSecundario`, `espacio.xs` sobre el campo |
-| Campo | alto ≥ `tactil`, borde `bordeCampo` (≥ 3:1), radio `radio.s`; con error: borde `error` + mensaje `texto.secundario` color `error` debajo |
-| Botón principal | fondo `primario`, texto blanco peso 600, alto ≥ `tactil`, radio `radio.s` |
-| Botón secundario | fondo `superficie`, borde y texto `primario` |
-| Botón peligro | fondo `superficie`, borde y texto `error` |
-| Chip activo | fondo `acento` con texto blanco; si es un filtro por tipo, fondo `tipo.color` con texto `textoSobre(tipo.color)` |
-| Aviso 80% | fondo `tono(advertencia, 0.12)`, borde izquierdo 4 px `advertencia`, texto del aviso sin cambios; un solo elemento accesible con etiqueta `textoAviso(...)` (FR-019) |
-| Aviso superado / sin proyectado | igual con `error` |
-| "Sin presupuesto" / "Sin datos" | `texto.normal` color `textoSecundario`, centrado, relleno `espacio.xl` (se aplica en presupuesto, dashboard y reportes) |
-| Pestañas | activa `primario`, inactiva `textoSecundario`, fondo `superficie` |
-| Barras con varias series | color `rampaSeries(n)`; con `n > 3`, etiqueta corta del periodo antes del valor (`texto.secundario`, `textoSecundario`, ancho 36 pt; año completo, mes en 3 letras) (FR-006, research D12) |
-| Chip | en una fila con `flexWrap`; el nombre nunca se acorta y un nombre largo pasa a 2 líneas (D21) |
-| Nombre del tipo en `Barras` | una línea con "…"; el nombre completo está en la tabla de la misma pantalla (D21) |
-| Diálogo (`DialogoHost`) | fondo de pantalla `tono(texto, 0.5)` semitransparente; tarjeta `superficie`, radio `radio.m`, relleno `espacio.xl`; título `tituloSeccion` color `texto` (encabezado accesible); mensaje `normal`; botones `cancel` → secundario, `destructive` → peligro, `default` → principal; 1–2 botones en fila a la derecha, 3 o más apilados, siempre en el orden de la llamada (D16) |
+| Nivel | `familia` (fuente cargada) | `pesoRespaldo` | Tamaño / interlineado (pt) | PDF (pt) | Notas |
+|-------|---------------------------|----------------|---------------------------|----------|-------|
+| `cifraProtagonista` | `Fraunces-SemiBold` | 600 | 40 / 44 | — | se reduce hasta 22 en 1 línea |
+| `tituloPantalla` | `Fraunces-SemiBold` | 600 | 28 / 34 | 18 | `h1` del PDF |
+| `total` | `Fraunces-SemiBold` | 600 | 22 / 28 | 11 | cifras tabulares |
+| `tituloSeccion` | `Inter-SemiBold` | 600 | 17 / 24 | 12 | |
+| `cuerpo` | `Inter-Regular` (`Inter-Medium` en cifras de filas) | 400 / 500 | 16 / 24 | 10 | |
+| `secundario` | `Inter-Regular` | 400 | 14 / 20 | 9 | |
+| `etiqueta` | `Inter-Medium` | 500 | 12 / 16 | 8 | MAYÚSCULAS, `letterSpacing 0,6`; sin mayúsculas en la barra inferior |
 
-## Diálogos (`src/ui/dialogo.tsx`, FR-021, research D16)
+- `escalaMaximaTexto = 1.3` (tope 130 %, en `Texto`).
+- Fuente del nombre de la app en el PDF: `Fraunces-SemiBold`.
+- `Texto` es el único sitio que usa `<Text>`: con fuentes cargadas aplica `fontFamily` y no
+  `fontWeight`; si no cargaron, usa la del sistema con `pesoRespaldo`.
 
-```ts
-type BotonDialogo = { text: string; style?: "default" | "cancel" | "destructive"; onPress?: () => void };
-mostrarDialogo(titulo: string, mensaje?: string, botones?: BotonDialogo[]): void  // misma firma que Alert.alert
-DialogoHost: () => JSX.Element                                                    // se monta una vez en app/_layout.tsx
-```
+## 4. Espaciado, forma, íconos, movimiento
 
-- Sin `botones`: un solo botón "OK", como `Alert.alert`.
-- Pulsar un botón cierra el diálogo y luego ejecuta su `onPress`. Si ese `onPress` abre otro
-  diálogo, se muestra a continuación (cola).
-- El botón atrás de Android y tocar fuera **no** cierran el diálogo ni ejecutan nada, igual que
-  `Alert.alert` hoy. Solo lo cierra uno de sus botones (FR-021).
+| Grupo | Valores |
+|-------|---------|
+| `espacio` | `0, 4, 8, 12, 16, 20, 24, 32, 48` |
+| `medidas` | `margenPantalla 20` · `entreSecciones 32` · `tituloAContenido 12` · `rotuloAControles 8` · `entreChips 8` · `rellenoTarjeta 16` · `rellenoCifra 20` · `altoFila 56` (mínimo) · `altoCampo 48` · `altoBarraAvance 6` |
+| `radio` | `insignia 8` · `control 12` (botones, campos, segmentado, avisos) · `tarjeta 16` (tarjetas, diálogos, hojas) · `completo 999` (chips, píldora) |
+| `tactil` | `48` (mínimo en ambas dimensiones; puede venir de `hitSlop`) |
+| `icono` | `normal 24` · `boton 20` · `vacio 48` |
+| `movimiento` | `rapido 150` · `normal 200` · `lento 250` (ms); `escalaPresionado 0.97` |
+| Bordes | 1 px; separador de fila alineado con el texto |
 
-## Texto (`src/ui/Texto.tsx`, FR-007, research D19)
+## 5. Estados (Tabla 4)
 
-```ts
-Texto: (props: TextProps & { nivel?: keyof typeof texto /* por defecto "normal" */ }) => JSX.Element
-// = <Text maxFontSizeMultiplier={escalaMaximaTexto} style={[estiloDeNivel, props.style]} … />
-```
+| Estado | Fondo | Texto/ícono | Otros |
+|--------|-------|-------------|-------|
+| Chip/segmento en reposo | `superficieHundida` | `tinta` | sin borde |
+| Chip/segmento seleccionado | `tinta` (o color de categoría) | `fondo` (o `textoSobre(color)`) | |
+| Botón principal | `acento` | `BLANCO`, Inter 600 | |
+| Botón secundario | transparente | `tinta` | borde 1 px `bordeControl` |
+| Botón destructivo | transparente | `error` | borde `error` solo en diálogos |
+| Enlace de acción | transparente | `acento` (`acentoOscuro` sobre fondos hundidos/suaves) | |
+| Presionado | `acentoOscuro` (principal) / `superficieHundida` (resto) | — | escala 0,97 salvo "reducir movimiento" |
+| Deshabilitado | `superficieHundida` | `tintaTenue` | `disabled` real |
+| Cargando | — | indicador `acento` junto al texto | texto sin cambios |
 
-## Estados de interacción (FR-012, research D11)
+## 6. Componentes (`src/ui/`) y su contrato
 
-Iguales para `Boton`, `Chip` y filas tocables.
+| Componente | Props clave | Reglas |
+|------------|-------------|--------|
+| `Texto` | `nivel` | 7 niveles; tope 130 % |
+| `Icono` | `nombre` (unión cerrada), `tamano?`, `color?` (activo: `acento`; sobre `acentoSuave`/`superficieHundida`: `acentoOscuro`) | mapa cerrado de glifos Material Symbols 300; sin escalado por tamaño de texto; decorativo por defecto |
+| `Boton` | `titulo`, `variante: principal \| secundario \| destructivo \| enlace`, `cargando?`, `deshabilitado?`, `icono?` | máx. un `principal` visible por pantalla (FR-023) |
+| `BotonIcono` | `icono`, `etiqueta` (obligatoria) | 48 × 48 |
+| `Chip` | `titulo`, `activo`, `color?` | estados §5 |
+| `Segmentado` | `opciones`, `valor`, `onCambio`, `etiqueta` | 1 línea; desplazable si no cabe; nunca abrevia |
+| `TiraMeses` | `seleccion: string \| string[]`, `multiple?`, `anio` | centra el mes elegido (o el más reciente) al abrir |
+| `FiltrosPlegables` | `resumen`, `hayFiltroActivo`, `children` | plegado al abrir; "…" en el resumen; anuncia `expanded` |
+| `MenuOpciones` | `etiqueta` ("Más opciones de X"), `opciones: { titulo, onPress, deshabilitado?, destructivo? }[]` | hoja emergente; atrás/tocar fuera cierran sin acción |
+| `CifraProtagonista` | `rotulo`, `centavos`, `detalle?`, `children?` (barra) | 1 por pantalla; un solo elemento accesible |
+| `BarraAvance` | `avance`, `nombreMes` | solo en Presupuesto |
+| `EstadoVacio` | `texto`, `icono` | 1 vez por pantalla (FR-028) |
+| `Aviso` | `tipo: advertencia \| error \| informativo`, texto | fondo suave + ícono + radio 12 |
+| `Total`, `Tabla`, `Tarjeta`, `Monto`, `Barras`, `SelectorAnio`, `SelectorItem`, `Campo`, `dialogo` | sin cambio de props salvo lo indicado en research R6 | aplican §1–§5 |
 
-| Estado | Estilo |
-|--------|--------|
-| Normal | según la tabla de jerarquía |
-| Presionado | `opacity: 0.75` |
-| Deshabilitado | fondo `tono(textoSecundario, 0.15)`, texto `textoSecundario` (≥ 3:1), borde igual al fondo, sin reacción al tocar |
-| Seleccionado | fondo `acento` (o `tipo.color`), texto `textoSobre(fondo)` |
-| Cargando (solo `Boton`, FR-020) | deshabilitado + `ActivityIndicator` pequeño, del mismo color que el texto de su botón (blanco = `superficie` en el principal), a la izquierda del título; el título no cambia |
+## 7. Íconos (mapa cerrado de `Icono`)
 
-## Anchos de pantalla (research D15)
+Barra inferior: `dia` (calendar_today), `presupuesto` (account_balance_wallet), `dashboard` (bar_chart),
+`reportes` (description), `ajustes` (settings). Navegación: `anterior` (chevron_left), `siguiente`
+(chevron_right), `mas` (more_horiz), `abrir` (expand_more), `cerrar-panel` (expand_less), `cerrar`
+(close). Acciones: `filtro` (tune), `buscar` (search), `agregar` (add), `marca` (check). Avisos:
+`info` (info), `advertencia` (warning), `error` (error), `ok` (check_circle). Estados vacíos:
+`vacio-dia` (receipt_long), `vacio-grafico` (insert_chart), `vacio-lista` (inventory_2). Los nombres
+entre paréntesis son los de Material Symbols; los códigos se fijan al implementar.
 
-Las pantallas se verifican a 360 pt y 430 pt de ancho, solo en vertical. No hay desplazamiento
-horizontal, ningún monto se trunca y las etiquetas largas de las tablas pasan a varias líneas.
-Se verifica con el tamaño de letra del sistema al 100% y al 130%. Por encima de 130%, el texto ya
-no crece.
+## 8. `variablesCss()`
 
-## Ícono, splash y barra de estado (FR-022, research D17)
-
-| Elemento | Valor |
-|----------|-------|
-| Splash (`app.json` › `expo-splash-screen`) | `backgroundColor: "#1F3A5F"` (= `primario`); `splash-icon.png` sin cambios (símbolo blanco) |
-| Ícono Android (`adaptiveIcon`) | `backgroundColor: "#E0E3E9"` (= `tono(primario, 0.14)`); `android-icon-foreground.png` y `android-icon-background.png` recoloreados con la regla de research D17 (mismo dibujo); monochrome sin cambios |
-| Ícono genérico (`icon.png`) | recoloreado con la misma regla de D17, mismo dibujo |
-| Ícono iOS (`assets/expo.icon/icon.json`) | `fill.automatic-gradient: "extended-srgb:0.12157,0.22745,0.37255,1.00000"`; capas sin cambios |
-| Barra de estado | `expo-status-bar` `style="dark"` (como hoy); `Modal` del diálogo con `statusBarTranslucent` |
+Genera `:root{…}` con `--color-<token>` para los 18 colores, `--fila-alterna`, `--texto-<nivel>` y
+`--peso-<nivel>` (tamaño en PDF), `--familia-serif`, `--familia-sans` y `--espacio-<n>`. La plantilla del
+PDF no contiene hex literales fuera de este bloque.

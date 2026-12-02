@@ -2,11 +2,11 @@ import * as XLSX from "xlsx-js-style";
 
 import { archivoTemporal, compartirArchivo } from "../datos/almacen";
 import type { Celda, FormatoColumna, Reporte } from "../logica/reportes";
-import { argb, colores, texto } from "../ui/tema";
+import { argb, BLANCO, colores, colorDiferencia, colorMonto } from "../ui/tema";
 import { signoCelda, textoCelda } from "./formato";
 
 type Estilo = {
-  font?: { name?: string; sz?: number; bold?: boolean; color?: { rgb: string } };
+  font?: { bold?: boolean; color?: { rgb: string } };
   fill?: { patternType: "solid"; fgColor: { rgb: string } };
   border?: { top?: { style: "thin" | "medium"; color: { rgb: string } }; bottom?: { style: "thin" | "medium"; color: { rgb: string } } };
   alignment?: { horizontal?: "left" | "right"; vertical?: "center" | "top"; wrapText?: boolean };
@@ -14,23 +14,23 @@ type Estilo = {
 };
 type CeldaExcel = XLSX.CellObject & { s?: Estilo };
 
-const FUENTE = "Calibri";
 const FORMATO_MONEDA = '"$"#,##0.00';
 const FORMATO_PORCENTAJE = '0.0"%"';
 const MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-const fuente = (sz: number, extra: Estilo["font"] = {}): Estilo["font"] => ({ name: FUENTE, sz, ...extra });
+/** Fuente estándar de la hoja de cálculo: solo negrita y color (FR-041). */
+const fuente = (color: string, bold = false): Estilo["font"] => ({ bold, color: { rgb: argb(color) } });
 
 const esMonto = (f: FormatoColumna) => f === "monto" || f === "diferencia-monto";
 const esPorcentaje = (f: FormatoColumna) => f === "porcentaje" || f === "diferencia-porcentaje";
 
 const celdaDato = (valor: Celda, formato: FormatoColumna, esTotal: boolean): CeldaExcel => {
   const signo = signoCelda(valor, formato);
-  const color = signo === "baja" ? colores.exito : signo ? colores.error : esTotal ? colores.primario : colores.texto;
+  const color = signo === "sube" || signo === "baja" ? colorDiferencia(signo === "sube" ? 1 : -1) : colorMonto(signo === "negativo" ? -1 : 0);
   const s: Estilo = {
-    font: fuente(texto.normal.tamanoPdf, { bold: esTotal, color: { rgb: argb(color) } }),
+    font: fuente(color, esTotal),
     alignment: { vertical: "top", horizontal: formato === "texto" ? "left" : "right" },
-    ...(esTotal ? { border: { top: { style: "medium", color: { rgb: argb(colores.primario) } } } } : {}),
+    ...(esTotal ? { border: { top: { style: "thin", color: { rgb: argb(colores.tinta) } } } } : {}),
   };
   if (valor === null) return { t: "s", v: "—", s };
   if (typeof valor === "string") return { t: "s", v: valor, s };
@@ -39,15 +39,15 @@ const celdaDato = (valor: Celda, formato: FormatoColumna, esTotal: boolean): Cel
   return { t: "n", v: valor, s };
 };
 
-/** Arma la hoja con los mismos valores que antes, ahora con estilos (FR-015). */
+/** Arma la hoja con los mismos valores; solo cambian los estilos (spec 002, FR-041). */
 export const hojaReporte = (reporte: Reporte): XLSX.WorkSheet => {
   const ancho = reporte.columnas.length;
   const [titulo = "", ...meta] = reporte.encabezado;
   const filas: CeldaExcel[][] = [];
 
-  filas.push([{ t: "s", v: titulo, s: { font: fuente(texto.tituloSeccion.tamanoPdf, { bold: true, color: { rgb: argb(colores.texto) } }) } }]);
+  filas.push([{ t: "s", v: titulo, s: { font: fuente(colores.tinta, true) } }]);
   for (const linea of meta) {
-    filas.push([{ t: "s", v: linea, s: { font: fuente(texto.secundario.tamanoPdf, { color: { rgb: argb(colores.textoSecundario) } }) } }]);
+    filas.push([{ t: "s", v: linea, s: { font: fuente(colores.tintaSecundaria) } }]);
   }
   filas.push([]);
   const filaEncabezados = filas.length;
@@ -56,9 +56,9 @@ export const hojaReporte = (reporte: Reporte): XLSX.WorkSheet => {
       t: "s",
       v: c,
       s: {
-        font: fuente(texto.normal.tamanoPdf, { bold: true, color: { rgb: argb(colores.superficie) } }),
-        fill: { patternType: "solid", fgColor: { rgb: argb(colores.primario) } },
-        border: { bottom: { style: "thin", color: { rgb: argb(colores.primario) } } },
+        font: fuente(BLANCO, true),
+        fill: { patternType: "solid", fgColor: { rgb: argb(colores.tinta) } },
+        border: { bottom: { style: "thin", color: { rgb: argb(colores.tinta) } } },
         alignment: { horizontal: (reporte.formatos[i] ?? "texto") === "texto" ? "left" : "right", vertical: "center" },
       },
     })),

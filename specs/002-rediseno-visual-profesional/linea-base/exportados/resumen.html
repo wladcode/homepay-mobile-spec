@@ -1,0 +1,30 @@
+<!doctype html><html lang="es-EC"><head><meta charset="utf-8"><style>:root{--color-primario:#1F3A5F;--color-primario-suave:#E4E7EC;--color-acento:#2F6FB2;--color-acento-suave:#E6EEF6;--color-texto:#1B1F24;--color-texto-suave:#E4E4E5;--color-textoSecundario:#5B6470;--color-textoSecundario-suave:#EBECEE;--color-fondo:#F5F6F8;--color-fondo-suave:#FEFEFE;--color-superficie:#FFFFFF;--color-superficie-suave:#FFFFFF;--color-exito:#2E7D32;--color-exito-suave:#E6EFE6;--color-advertencia:#8A5A00;--color-advertencia-suave:#F1EBE0;--color-error:#B3261E;--color-error-suave:#F6E5E4;--borde:#D6D7D8;--fila-alterna:#F6F7F9;--texto-tituloPantalla:16pt;--peso-tituloPantalla:700;--texto-tituloSeccion:12pt;--peso-tituloSeccion:600;--texto-total:11pt;--peso-total:700;--texto-normal:10pt;--peso-normal:400;--texto-secundario:9pt;--peso-secundario:400;--espacio-xs:4px;--espacio-s:8px;--espacio-m:12px;--espacio-l:16px;--espacio-xl:24px;--espacio-xxl:32px}
+@page { size: A4; margin: 16mm 14mm 18mm; }
+* { box-sizing: border-box; }
+body { font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--color-texto); font-size: var(--texto-normal); margin: 0; }
+.app { text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-primario); font-size: var(--texto-secundario); font-weight: var(--peso-tituloSeccion); }
+h1 { font-size: var(--texto-tituloPantalla); font-weight: var(--peso-tituloPantalla); margin: var(--espacio-xs) 0; }
+.meta { color: var(--color-textoSecundario); font-size: var(--texto-secundario); margin: 0; }
+.separador { border: 0; border-top: 2px solid var(--color-primario); margin: var(--espacio-m) 0 var(--espacio-l); }
+table { width: 100%; border-collapse: collapse; }
+thead { display: table-header-group; }
+th { background: var(--color-primario); color: var(--color-superficie); font-weight: var(--peso-tituloSeccion); text-align: left; padding: var(--espacio-s); font-size: var(--texto-secundario); }
+td { padding: var(--espacio-s); border-bottom: 1px solid var(--borde); vertical-align: top; }
+tr { break-inside: avoid; page-break-inside: avoid; }
+tbody tr:nth-child(even) td { background: var(--fila-alterna); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.negativo, td.sube { color: var(--color-error); }
+td.baja { color: var(--color-exito); }
+tr.total td { font-weight: 700; color: var(--color-primario); border-top: 1.5px solid var(--color-primario); border-bottom: 0; background: var(--color-superficie); font-size: var(--texto-total); }
+tr.total td.negativo, tr.total td.sube { color: var(--color-error); }
+tr.total td.baja { color: var(--color-exito); }
+.pie { margin-top: var(--espacio-xl); color: var(--color-textoSecundario); font-size: var(--texto-secundario); }
+</style></head><body>
+<div class="app">HomePaymentControl</div>
+<h1>Resumen por tipo y periodo</h1>
+<p class="meta">Año: 2026 · Periodo: Marzo 2026 · Tipo: Todos · Reposición: Todos</p>
+<p class="meta">Generado: 27/11/2026 14:03</p>
+<hr class="separador">
+<table><thead><tr><th>Tipo</th><th class="num">N.º gastos</th><th class="num">Total gastos</th><th class="num">N.º reposiciones</th><th class="num">Monto reposiciones</th></tr></thead><tbody><tr><td>necesarios</td><td class="num">1</td><td class="num">$123,45</td><td class="num">0</td><td class="num">$0,00</td></tr><tr><td>otros</td><td class="num">1</td><td class="num">$999,99</td><td class="num">1</td><td class="num">$10,00</td></tr><tr class="total"><td>Total</td><td class="num">2</td><td class="num">$1.123,44</td><td class="num">1</td><td class="num">$10,00</td></tr></tbody></table>
+<div class="pie">Generado: 27/11/2026 14:03</div>
+</body></html>

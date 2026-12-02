@@ -69,28 +69,26 @@ export type Datos = {
   eliminados: RegistroEliminado[];
 };
 
-/** Colores que el usuario puede asignar a sus tipos de gasto (datos del usuario). */
-export const PALETA_COLORES: readonly string[] = [
-  "#2E7D32",
-  "#C62828",
-  "#6A1B9A",
-  "#1565C0",
-  "#EF6C00",
-  "#00838F",
-  "#AD1457",
-  "#4E342E",
-  "#546E7A",
-  "#F9A825",
-];
+/** Colores que se ofrecen para las categorías (Tabla 2 de la spec 002; datos del usuario). */
+export const PALETA_COLORES: readonly string[] = ["#4A6150", "#B45309", "#7C5C8A", "#3D5A80", "#6B6259", "#2F7470"];
+
+/** Color de fábrica anterior de cada categoría predeterminada (spec 002, FR-010). */
+export const COLORES_FABRICA_ANTERIORES: Readonly<Record<string, string>> = {
+  necesarios: "#2E7D32",
+  "no-necesarios": "#EF6C00",
+  "pago-deudas": "#C62828",
+  "servicios-basicos": "#1565C0",
+  otros: "#546E7A",
+};
 
 type TipoBase = Omit<TipoGasto, "modificado">;
 
 export const TIPOS_PREDETERMINADOS: readonly TipoBase[] = [
-  { id: "necesarios", nombre: "necesarios", color: "#2E7D32", descripcion: "Alimentación, salud, transporte y otros gastos imprescindibles", orden: 0, predeterminado: true },
-  { id: "no-necesarios", nombre: "no necesarios", color: "#EF6C00", descripcion: "Gustos y gastos que se pueden evitar", orden: 1, predeterminado: true },
-  { id: "pago-deudas", nombre: "pago de deudas", color: "#C62828", descripcion: "Cuotas de préstamos y tarjetas de crédito", orden: 2, predeterminado: true },
-  { id: "servicios-basicos", nombre: "servicios básicos", color: "#1565C0", descripcion: "Luz, agua, teléfono e internet", orden: 3, predeterminado: true },
-  { id: "otros", nombre: "otros", color: "#546E7A", descripcion: "Gastos que no encajan en los demás tipos", orden: 4, predeterminado: true },
+  { id: "necesarios", nombre: "necesarios", color: "#4A6150", descripcion: "Alimentación, salud, transporte y otros gastos imprescindibles", orden: 0, predeterminado: true },
+  { id: "no-necesarios", nombre: "no necesarios", color: "#B45309", descripcion: "Gustos y gastos que se pueden evitar", orden: 1, predeterminado: true },
+  { id: "pago-deudas", nombre: "pago de deudas", color: "#7C5C8A", descripcion: "Cuotas de préstamos y tarjetas de crédito", orden: 2, predeterminado: true },
+  { id: "servicios-basicos", nombre: "servicios básicos", color: "#3D5A80", descripcion: "Luz, agua, teléfono e internet", orden: 3, predeterminado: true },
+  { id: "otros", nombre: "otros", color: "#6B6259", descripcion: "Gastos que no encajan en los demás tipos", orden: 4, predeterminado: true },
 ];
 
 /** Marca antigua de los ítems sugeridos: cualquier cambio del usuario es más reciente (research R4). */

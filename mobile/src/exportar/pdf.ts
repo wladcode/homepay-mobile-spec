@@ -4,6 +4,7 @@ import * as Print from "expo-print";
 import { compartirArchivo } from "../datos/almacen";
 import type { Celda, Reporte } from "../logica/reportes";
 import { variablesCss } from "../ui/tema";
+import { FUENTES_PDF_CSS } from "./fuentesPdf";
 import { esNumerica, signoCelda, textoCelda } from "./formato";
 
 const escapar = (texto: string): string =>
@@ -12,24 +13,24 @@ const escapar = (texto: string): string =>
 const CSS = `
 @page { size: A4; margin: 16mm 14mm 18mm; }
 * { box-sizing: border-box; }
-body { font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--color-texto); font-size: var(--texto-normal); margin: 0; }
-.app { text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-primario); font-size: var(--texto-secundario); font-weight: var(--peso-tituloSeccion); }
-h1 { font-size: var(--texto-tituloPantalla); font-weight: var(--peso-tituloPantalla); margin: var(--espacio-xs) 0; }
-.meta { color: var(--color-textoSecundario); font-size: var(--texto-secundario); margin: 0; }
-.separador { border: 0; border-top: 2px solid var(--color-primario); margin: var(--espacio-m) 0 var(--espacio-l); }
-table { width: 100%; border-collapse: collapse; }
+body { font-family: var(--familia-sans); font-weight: 400; color: var(--color-tinta); background: var(--blanco); font-size: var(--texto-cuerpo); margin: 0; }
+.app { font-family: var(--familia-serif); font-weight: 600; color: var(--color-tinta); font-size: var(--texto-tituloSeccion); padding-bottom: var(--espacio-8); border-bottom: 1pt solid var(--color-acento); }
+h1 { font-family: var(--familia-serif); font-weight: 600; font-size: var(--texto-tituloPantalla); margin: var(--espacio-16) 0 var(--espacio-4); }
+.meta { color: var(--color-tintaSecundaria); font-size: var(--texto-secundario); margin: 0; }
+.separador { border: 0; margin: var(--espacio-12) 0 var(--espacio-16); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 thead { display: table-header-group; }
-th { background: var(--color-primario); color: var(--color-superficie); font-weight: var(--peso-tituloSeccion); text-align: left; padding: var(--espacio-s); font-size: var(--texto-secundario); }
-td { padding: var(--espacio-s); border-bottom: 1px solid var(--borde); vertical-align: top; }
+th { background: var(--color-superficieHundida); color: var(--color-tinta); font-weight: 600; text-align: left; padding: var(--espacio-8); font-size: var(--texto-secundario); }
+td { padding: var(--espacio-8); border-bottom: 1px solid var(--color-borde); vertical-align: top; }
 tr { break-inside: avoid; page-break-inside: avoid; }
 tbody tr:nth-child(even) td { background: var(--fila-alterna); }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.negativo, td.sube { color: var(--color-error); }
 td.baja { color: var(--color-exito); }
-tr.total td { font-weight: 700; color: var(--color-primario); border-top: 1.5px solid var(--color-primario); border-bottom: 0; background: var(--color-superficie); font-size: var(--texto-total); }
+tr.total td { font-family: var(--familia-serif); font-weight: 600; color: var(--color-tinta); border-top: 1px solid var(--color-borde); border-bottom: 0; background: var(--blanco); font-size: var(--texto-total); }
 tr.total td.negativo, tr.total td.sube { color: var(--color-error); }
 tr.total td.baja { color: var(--color-exito); }
-.pie { margin-top: var(--espacio-xl); color: var(--color-textoSecundario); font-size: var(--texto-secundario); }
+.pie { margin-top: var(--espacio-24); color: var(--color-tintaSecundaria); font-size: var(--texto-secundario); }
 `;
 
 const celdaHtml = (valor: Celda, reporte: Reporte, i: number, etiqueta: "td" | "th" = "td"): string => {
@@ -47,7 +48,7 @@ export const htmlReporte = (reporte: Reporte): string => {
     .join("");
   const filas = reporte.filas.map((f) => `<tr>${f.map((v, i) => celdaHtml(v, reporte, i)).join("")}</tr>`).join("");
   const total = reporte.filaTotal ? `<tr class="total">${reporte.filaTotal.map((v, i) => celdaHtml(v, reporte, i)).join("")}</tr>` : "";
-  return `<!doctype html><html lang="es-EC"><head><meta charset="utf-8"><style>${variablesCss()}${CSS}</style></head><body>
+  return `<!doctype html><html lang="es-EC"><head><meta charset="utf-8"><style>${FUENTES_PDF_CSS}${variablesCss()}${CSS}</style></head><body>
 <div class="app">HomePaymentControl</div>
 <h1>${escapar(titulo)}</h1>
 <p class="meta">${meta}</p>

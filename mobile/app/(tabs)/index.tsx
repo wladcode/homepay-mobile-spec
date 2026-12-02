@@ -1,20 +1,22 @@
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useDatos } from "../../src/datos/contexto";
 import { filtrarGastos, ordenarTipos, resumenDia, type FiltroReposicion } from "../../src/logica/calculos";
 import { formatearMonto } from "../../src/logica/dinero";
 import { anioActual, conMayuscula, formatearFechaLarga, hoy, sumarDias } from "../../src/logica/fechas";
+import { resumenFiltros } from "../../src/logica/filtros";
+import { CifraProtagonista } from "../../src/ui/CifraProtagonista";
 import { Boton, BotonIcono, Chip, Etiqueta, FilaChips, Pantalla, Seccion } from "../../src/ui/controles";
 import { mostrarDialogo } from "../../src/ui/dialogo";
+import { EstadoVacio, MENSAJE_DIA_VACIO, MENSAJE_SIN_DATOS } from "../../src/ui/EstadoVacio";
+import { FiltrosPlegables } from "../../src/ui/FiltrosPlegables";
 import { Monto } from "../../src/ui/Monto";
-import { SinDatos } from "../../src/ui/SinDatos";
 import { CeldaNumero, CeldaPrincipal, EncabezadoTabla, FilaTabla } from "../../src/ui/Tabla";
 import { Tarjeta } from "../../src/ui/Tarjeta";
 import { Texto } from "../../src/ui/Texto";
-import { colores, espacio, radio, tono } from "../../src/ui/tema";
-import { Total } from "../../src/ui/Total";
+import { colores, espacio, radio } from "../../src/ui/tema";
 
 const MENSAJE_CONFIRMAR_CATALOGO = "Antes de registrar gastos debes revisar y confirmar el catálogo de tipos de gasto";
 
@@ -32,9 +34,12 @@ export default function PantallaDia() {
   const [tipoFiltro, setTipoFiltro] = useState<string | null>(null);
   const [reposicion, setReposicion] = useState<FiltroReposicion>("todos");
 
-  useEffect(() => {
+  // Al cambiar de año se reinicia la selección (se ajusta durante el render, sin efecto).
+  const [anioPrevio, setAnioPrevio] = useState(anioSeleccionado);
+  if (anioPrevio !== anioSeleccionado) {
+    setAnioPrevio(anioSeleccionado);
     setFecha(fechaInicial(anioSeleccionado));
-  }, [anioSeleccionado]);
+  }
 
   const tipos = useMemo(() => ordenarTipos(datos.tipos), [datos.tipos]);
   const nombres = useMemo(() => new Map(datos.tipos.map((t) => [t.id, t])), [datos.tipos]);
@@ -46,6 +51,8 @@ export default function PantallaDia() {
       ),
     [datos.gastos, fecha, tipoFiltro, reposicion],
   );
+  const filtros = resumenFiltros({ tipoIds: tipoFiltro ? [tipoFiltro] : "todos", reposicion }, datos.tipos);
+  const diaVacio = resumen.filas.length === 0;
 
   const limiteFin = anioSeleccionado === anioActual() ? hoy() : `${anioSeleccionado}-12-31`;
   const puedeAtras = fecha > `${anioSeleccionado}-01-01`;
@@ -69,24 +76,32 @@ export default function PantallaDia() {
     ]);
 
   return (
-    <Pantalla>
+    <Pantalla pie={<Boton titulo="Agregar gasto" icono="agregar" onPress={agregar} />}>
       <View style={estilos.navegacion}>
-        <BotonIcono icono="◀" etiqueta="Día anterior" deshabilitado={!puedeAtras} onPress={() => setFecha(sumarDias(fecha, -1))} />
+        <BotonIcono icono="anterior" etiqueta="Día anterior" deshabilitado={!puedeAtras} onPress={() => setFecha(sumarDias(fecha, -1))} />
         <Texto nivel="tituloSeccion" style={estilos.fecha} accessibilityRole="header">
           {conMayuscula(formatearFechaLarga(fecha))}
         </Texto>
-        <BotonIcono icono="▶" etiqueta="Día siguiente" deshabilitado={!puedeAdelante} onPress={() => setFecha(sumarDias(fecha, 1))} />
+        <BotonIcono icono="siguiente" etiqueta="Día siguiente" deshabilitado={!puedeAdelante} onPress={() => setFecha(sumarDias(fecha, 1))} />
       </View>
       {anioSeleccionado === anioActual() && fecha !== hoy() ? <Boton titulo="Hoy" variante="secundario" onPress={() => setFecha(hoy())} /> : null}
 
-      <Boton titulo="Agregar gasto" onPress={agregar} />
+      <CifraProtagonista
+        rotulo="Total del día"
+        centavos={resumen.totales.totalGastos}
+        detalle={
+          diaVacio
+            ? undefined
+            : `${resumen.totales.numGastos} gastos · ${resumen.totales.numReposiciones} reposiciones (${formatearMonto(resumen.totales.montoReposiciones)})`
+        }
+      />
 
-      <Seccion titulo="Resumen del día">
-        <Tarjeta>
-          {resumen.filas.length === 0 ? (
-            <SinDatos />
-          ) : (
-            <>
+      {diaVacio ? (
+        <EstadoVacio texto={MENSAJE_DIA_VACIO} icono="vacio-dia" />
+      ) : (
+        <>
+          <Seccion titulo="Resumen del día">
+            <Tarjeta>
               <EncabezadoTabla columnas={["Tipo", "Total"]} />
               {resumen.filas.map((f, i) => (
                 <FilaTabla key={f.tipo.id} ultima={i === resumen.filas.length - 1}>
@@ -106,81 +121,82 @@ export default function PantallaDia() {
                   </CeldaNumero>
                 </FilaTabla>
               ))}
-              <Total
-                etiqueta="Total del día"
-                centavos={resumen.totales.totalGastos}
-                detalle={`${resumen.totales.numGastos} gastos · ${resumen.totales.numReposiciones} reposiciones (${formatearMonto(resumen.totales.montoReposiciones)})`}
-              />
-            </>
-          )}
-        </Tarjeta>
-      </Seccion>
+            </Tarjeta>
+          </Seccion>
 
-      <Seccion titulo="Registros">
-        <Etiqueta>Tipo</Etiqueta>
-        <FilaChips>
-          <Chip titulo="Todos" activo={tipoFiltro === null} onPress={() => setTipoFiltro(null)} />
-          {tipos.map((t) => (
-            <Chip key={t.id} titulo={t.nombre} color={t.color} activo={tipoFiltro === t.id} onPress={() => setTipoFiltro(t.id)} />
-          ))}
-        </FilaChips>
-        <Etiqueta>Reposición</Etiqueta>
-        <FilaChips>
-          {OPCIONES_REPOSICION.map((o) => (
-            <Chip key={o.valor} titulo={o.titulo} activo={reposicion === o.valor} onPress={() => setReposicion(o.valor)} />
-          ))}
-        </FilaChips>
-        <Tarjeta>
-          {registros.length === 0 ? (
-            <SinDatos />
-          ) : (
-            registros.map((g, i) => {
-              const tipo = nombres.get(g.tipoId);
-              return (
-                <View key={g.id} style={[estilos.registro, i < registros.length - 1 && estilos.separador]}>
-                  <FilaTabla
-                    ultima
-                    onPress={() => router.push({ pathname: "/gasto", params: { id: g.id } })}
-                    accessibilityLabel={`Editar gasto de ${formatearMonto(g.monto)}, ${tipo?.nombre ?? ""}${g.reposicion ? ", reposición" : ""}`}
-                  >
-                    <CeldaPrincipal>
-                      <View style={estilos.tipo}>
-                        <View style={[estilos.punto, { backgroundColor: tipo?.color ?? colores.textoSecundario }]} />
-                        <Texto style={estilos.flex}>{tipo?.nombre ?? ""}</Texto>
-                        {g.reposicion ? (
-                          <View style={estilos.etiquetaReposicion}>
-                            <Texto nivel="secundario" style={estilos.textoReposicion}>
-                              Reposición
-                            </Texto>
+          <Seccion titulo="Registros">
+            <FiltrosPlegables resumen={filtros.texto} hayFiltroActivo={filtros.hayFiltroActivo}>
+              <Etiqueta>Tipo</Etiqueta>
+              <FilaChips>
+                <Chip titulo="Todos" activo={tipoFiltro === null} onPress={() => setTipoFiltro(null)} />
+                {tipos.map((t) => (
+                  <Chip key={t.id} titulo={t.nombre} color={t.color} activo={tipoFiltro === t.id} onPress={() => setTipoFiltro(t.id)} />
+                ))}
+              </FilaChips>
+              <Etiqueta>Reposición</Etiqueta>
+              <FilaChips>
+                {OPCIONES_REPOSICION.map((o) => (
+                  <Chip key={o.valor} titulo={o.titulo} activo={reposicion === o.valor} onPress={() => setReposicion(o.valor)} />
+                ))}
+              </FilaChips>
+            </FiltrosPlegables>
+            <Tarjeta>
+              {registros.length === 0 ? (
+                <EstadoVacio texto={MENSAJE_SIN_DATOS} icono="vacio-lista" />
+              ) : (
+                registros.map((g, i) => {
+                  const tipo = nombres.get(g.tipoId);
+                  return (
+                    <View key={g.id} style={[estilos.registro, i < registros.length - 1 && estilos.separador]}>
+                      <FilaTabla
+                        ultima
+                        onPress={() => router.push({ pathname: "/gasto", params: { id: g.id } })}
+                        accessibilityLabel={`Editar gasto de ${formatearMonto(g.monto)}, ${tipo?.nombre ?? ""}${g.reposicion ? ", reposición" : ""}`}
+                      >
+                        <CeldaPrincipal>
+                          <View style={estilos.tipo}>
+                            <View style={[estilos.punto, { backgroundColor: tipo?.color ?? colores.tintaSecundaria }]} />
+                            <Texto style={estilos.flex}>{tipo?.nombre ?? ""}</Texto>
+                            {g.reposicion ? (
+                              <View style={estilos.insignia}>
+                                <Texto nivel="etiqueta">Reposición</Texto>
+                              </View>
+                            ) : null}
                           </View>
-                        ) : null}
-                      </View>
-                      {g.descripcion ? <Texto nivel="secundario">{g.descripcion}</Texto> : null}
-                    </CeldaPrincipal>
-                    <CeldaNumero>
-                      <Monto centavos={g.monto} />
-                    </CeldaNumero>
-                  </FilaTabla>
-                  <Boton titulo="Eliminar" variante="peligro" compacto onPress={() => confirmarEliminar(g.id, g.monto)} style={estilos.eliminar} />
-                </View>
-              );
-            })
-          )}
-        </Tarjeta>
-      </Seccion>
+                          {g.descripcion ? <Texto nivel="secundario">{g.descripcion}</Texto> : null}
+                        </CeldaPrincipal>
+                        <CeldaNumero>
+                          <Monto centavos={g.monto} />
+                        </CeldaNumero>
+                      </FilaTabla>
+                      <Boton
+                        titulo="Eliminar"
+                        variante="destructivo"
+                        compacto
+                        accessibilityLabel={`Eliminar gasto de ${formatearMonto(g.monto)}`}
+                        onPress={() => confirmarEliminar(g.id, g.monto)}
+                        style={estilos.eliminar}
+                      />
+                    </View>
+                  );
+                })
+              )}
+            </Tarjeta>
+          </Seccion>
+        </>
+      )}
     </Pantalla>
   );
 }
 
 const estilos = StyleSheet.create({
   flex: { flex: 1 },
-  navegacion: { flexDirection: "row", alignItems: "center", gap: espacio.s },
-  fecha: { flex: 1, textAlign: "center", color: colores.texto },
-  tipo: { flexDirection: "row", alignItems: "center", gap: espacio.s, flexWrap: "wrap" },
-  punto: { width: espacio.m, height: espacio.m, borderRadius: espacio.m / 2 },
-  registro: { paddingBottom: espacio.s },
-  separador: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tono(colores.texto, 0.18) },
+  navegacion: { flexDirection: "row", alignItems: "center", gap: espacio[1] },
+  fecha: { flex: 1, textAlign: "center" },
+  tipo: { flexDirection: "row", alignItems: "center", gap: espacio[2], flexWrap: "wrap" },
+  punto: { width: espacio[3], height: espacio[3], borderRadius: radio.completo },
+  registro: { paddingBottom: espacio[1] },
+  separador: { borderBottomWidth: 1, borderBottomColor: colores.borde },
   eliminar: { alignSelf: "flex-end" },
-  etiquetaReposicion: { backgroundColor: tono(colores.acento, 0.12), borderRadius: radio.s, paddingHorizontal: espacio.s },
-  textoReposicion: { color: colores.acento, fontWeight: "600" },
+  insignia: { backgroundColor: colores.superficieHundida, borderRadius: radio.insignia, paddingHorizontal: espacio[2], paddingVertical: espacio[1] },
 });

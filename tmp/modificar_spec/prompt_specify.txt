@@ -1,0 +1,2 @@
+/speckit-specify 
+Debes de reescribir la spec existente: @specs/002-rediseno-visual-profesional/spec.md , no crees una nueva, los criterios de modificacion se encuentran en el documento pre-spec @specs/pre_spec_direccion_a.md  . Ajusta la spec 002 por completo para que refleje todos los cambios de mi documento pre-spec

@@ -3,7 +3,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
 import { hoy } from "../logica/fechas";
-import { crearRespaldo, migrarDatos, nombreRespaldo } from "../logica/respaldo";
+import { actualizarColoresFabrica, crearRespaldo, migrarDatos, nombreRespaldo } from "../logica/respaldo";
 import { ITEMS_SUGERIDOS, TIPOS_PREDETERMINADOS, VERSION_ESQUEMA, type Datos } from "./modelo";
 
 const NOMBRE_DATOS = "datos.json";
@@ -47,7 +47,9 @@ export const cargarDatos = async (): Promise<Datos> => {
     const contenido: unknown = JSON.parse(await archivo.text());
     if (!esDatos(contenido)) throw new Error("formato");
     // Un datos.json v1 se migra en memoria; se reescribe en v2 con el siguiente guardado normal.
-    return migrarDatos(contenido);
+    // Los colores de fábrica anteriores pasan a los nuevos (spec 002, FR-010); se guardan con el siguiente guardado.
+    const migrado = migrarDatos(contenido);
+    return { ...migrado, tipos: actualizarColoresFabrica(migrado.tipos) };
   } catch {
     const apartado = new File(Paths.document, `datos.danado-${Date.now()}.json`);
     // Si no se puede apartar, se intenta copiar: el original nunca debe sobrescribirse sin copia.

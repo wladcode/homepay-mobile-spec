@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Modal, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 
-import { Boton } from "./controles";
+import { Boton, type VarianteBoton } from "./controles";
 import { Texto } from "./Texto";
-import { colores, espacio, fondoDialogo, radio } from "./tema";
+import { colores, espacio, movimiento, radio, sombra, velo } from "./tema";
 
 export type BotonDialogo = { text: string; style?: "default" | "cancel" | "destructive"; onPress?: () => void };
 export type Dialogo = { titulo: string; mensaje?: string; botones: BotonDialogo[] };
@@ -13,7 +14,7 @@ let cola: Dialogo[] = [];
 const oyentes = new Set<(d: Dialogo | null) => void>();
 const avisar = () => oyentes.forEach((o) => o(cola[0] ?? null));
 
-/** Misma firma que Alert.alert, con el estilo de la app (FR-021). Sin botones muestra "OK". */
+/** Misma firma que Alert.alert, con el estilo de la app (FR-030). Sin botones muestra "OK". */
 export const mostrarDialogo = (titulo: string, mensaje?: string, botones?: BotonDialogo[]): void => {
   cola = [...cola, { titulo, mensaje, botones: botones && botones.length > 0 ? botones : [{ text: "OK" }] }];
   avisar();
@@ -28,7 +29,15 @@ export const pulsarBoton = (boton: BotonDialogo): void => {
 
 export const dialogoActual = (): Dialogo | null => cola[0] ?? null;
 
-const VARIANTE = { default: "principal", cancel: "secundario", destructive: "peligro" } as const;
+/** cancel → contorno; destructive → texto error con contorno error; default → enlace si acompaña a otros, principal si va solo. */
+const variante = (b: BotonDialogo, total: number): VarianteBoton => {
+  if (b.style === "cancel") return "secundario";
+  if (b.style === "destructive") return "destructivo";
+  return total === 1 ? "principal" : "enlace";
+};
+
+const entrada = FadeIn.duration(movimiento.normal).reduceMotion(ReduceMotion.System);
+const salida = FadeOut.duration(movimiento.normal).reduceMotion(ReduceMotion.System);
 
 /** Se monta una vez en app/_layout.tsx. Atrás o tocar fuera no cierran ni ejecutan nada. */
 export const DialogoHost = () => {
@@ -41,33 +50,33 @@ export const DialogoHost = () => {
     };
   }, []);
 
-  const apilados = (dialogo?.botones.length ?? 0) > 2;
+  const total = dialogo?.botones.length ?? 0;
+  const apilados = total > 2;
 
   return (
-    <Modal visible={dialogo !== null} transparent animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
-      <View style={estilos.fondo}>
-        {dialogo ? (
+    <Modal visible={dialogo !== null} transparent animationType="none" statusBarTranslucent onRequestClose={() => {}}>
+      {dialogo ? (
+        <Animated.View entering={entrada} exiting={salida} style={estilos.fondo}>
           <View style={estilos.tarjeta} accessibilityViewIsModal>
-            <Texto nivel="tituloSeccion" accessibilityRole="header" style={estilos.titulo}>
+            <Texto nivel="tituloSeccion" accessibilityRole="header">
               {dialogo.titulo}
             </Texto>
             {dialogo.mensaje ? <Texto>{dialogo.mensaje}</Texto> : null}
             <View style={apilados ? estilos.botonesApilados : estilos.botonesFila}>
               {dialogo.botones.map((b, i) => (
-                <Boton key={`${b.text}-${i}`} titulo={b.text} variante={VARIANTE[b.style ?? "default"]} onPress={() => pulsarBoton(b)} />
+                <Boton key={`${b.text}-${i}`} titulo={b.text} variante={variante(b, total)} contorno={b.style === "destructive"} compacto onPress={() => pulsarBoton(b)} />
               ))}
             </View>
           </View>
-        ) : null}
-      </View>
+        </Animated.View>
+      ) : null}
     </Modal>
   );
 };
 
 const estilos = StyleSheet.create({
-  fondo: { flex: 1, backgroundColor: fondoDialogo, justifyContent: "center", padding: espacio.xl },
-  tarjeta: { backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.xl, gap: espacio.m },
-  titulo: { color: colores.texto },
-  botonesFila: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: espacio.s, marginTop: espacio.s },
-  botonesApilados: { gap: espacio.s, marginTop: espacio.s },
+  fondo: { flex: 1, backgroundColor: velo, justifyContent: "center", padding: espacio[6] },
+  tarjeta: { backgroundColor: colores.superficie, borderRadius: radio.tarjeta, padding: espacio[6], gap: espacio[3], ...sombra },
+  botonesFila: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: espacio[2], marginTop: espacio[2] },
+  botonesApilados: { gap: espacio[2], marginTop: espacio[2] },
 });

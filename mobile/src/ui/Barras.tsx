@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { formatearMonto } from "../logica/dinero";
 import { Monto } from "./Monto";
 import { Texto } from "./Texto";
-import { borde, colores, espacio, radio, rampaSeries } from "./tema";
+import { colores, espacio, radio, rampaSeries } from "./tema";
 
 export type FilaBarras = { etiqueta: string; color?: string; valores: number[] };
 
@@ -14,7 +14,7 @@ const etiquetaCorta = (nombre: string): string => (/^\d+$/.test(nombre) ? nombre
 
 /**
  * Barras horizontales hechas con View (sin librerías). Con una serie, cada barra usa el color
- * del tipo; con varias, la gama del azul marino de claro (antiguo) a oscuro (reciente).
+ * de la categoría; con varias, la rampa de tinta de claro (antiguo) a oscuro (reciente) (FR-008e).
  */
 export const Barras = ({ series, filas }: Props) => {
   const maximo = Math.max(1, ...filas.flatMap((f) => f.valores));
@@ -36,7 +36,7 @@ export const Barras = ({ series, filas }: Props) => {
       ) : null}
       {filas.map((fila) => (
         <View key={fila.etiqueta} style={estilos.grupo}>
-          <Texto nivel="secundario" numberOfLines={1} ellipsizeMode="tail" style={estilos.nombre}>
+          <Texto numberOfLines={1} ellipsizeMode="tail" peso="medio">
             {fila.etiqueta}
           </Texto>
           {fila.valores.map((valor, i) => (
@@ -55,7 +55,7 @@ export const Barras = ({ series, filas }: Props) => {
                 <View
                   style={[
                     estilos.barra,
-                    { width: `${(valor / maximo) * 100}%`, backgroundColor: varias ? tonos[i] : (fila.color ?? colores.primario) },
+                    { width: `${(valor / maximo) * 100}%`, backgroundColor: varias ? tonos[i] : (fila.color ?? colores.tinta) },
                   ]}
                 />
               </View>
@@ -69,15 +69,14 @@ export const Barras = ({ series, filas }: Props) => {
 };
 
 const estilos = StyleSheet.create({
-  contenedor: { gap: espacio.m },
-  leyenda: { flexDirection: "row", flexWrap: "wrap", gap: espacio.m },
-  itemLeyenda: { flexDirection: "row", alignItems: "center", gap: espacio.xs },
-  muestra: { width: espacio.m, height: espacio.m, borderRadius: radio.s / 2 },
-  grupo: { gap: espacio.xs },
-  nombre: { color: colores.texto, fontWeight: "600" },
-  linea: { flexDirection: "row", alignItems: "center", gap: espacio.s },
-  periodo: { width: 36 },
-  pista: { flex: 1, height: espacio.m, backgroundColor: borde, borderRadius: radio.s / 2, overflow: "hidden" },
-  barra: { height: "100%", borderRadius: radio.s / 2, minWidth: 2 },
-  valor: { color: colores.texto },
+  contenedor: { gap: espacio[3] },
+  leyenda: { flexDirection: "row", flexWrap: "wrap", gap: espacio[3] },
+  itemLeyenda: { flexDirection: "row", alignItems: "center", gap: espacio[1] },
+  muestra: { width: espacio[3], height: espacio[3], borderRadius: radio.completo },
+  grupo: { gap: espacio[1] },
+  linea: { flexDirection: "row", alignItems: "center", gap: espacio[2] },
+  periodo: { width: espacio[8] },
+  pista: { flex: 1, height: espacio[3], backgroundColor: colores.superficieHundida, borderRadius: radio.completo, overflow: "hidden" },
+  barra: { height: "100%", borderRadius: radio.completo, minWidth: 2 },
+  valor: { color: colores.tinta },
 });
