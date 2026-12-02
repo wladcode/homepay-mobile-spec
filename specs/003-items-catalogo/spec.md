@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-01
 
-**Status**: Draft
+**Status**: Done
 
 **Input**: User description: "Mejorar la funcionalidad de configuración y uso de catálogos: el usuario puede configurar ítems para cada categoría del catálogo (agregar, editar, eliminar) y seleccionar categoría e ítem al ingresar un nuevo gasto." (borrador en `tmp/iteacion_spec_servilleta/prompt_spec_catalogo.md`)
 

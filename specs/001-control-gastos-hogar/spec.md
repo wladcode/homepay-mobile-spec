@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-18
 
-**Status**: Draft
+**Status**: Done
 
 **Input**: User description: "@tmp/spec_control_gastos.md — Especificación de HomePaymentControl v0: aplicación para que personas y familias en Ecuador registren, clasifiquen y analicen sus gastos domésticos, con presupuesto mensual, dashboard, reportes exportables y respaldo de datos."
 

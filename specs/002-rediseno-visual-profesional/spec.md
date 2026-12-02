@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-27
 
-**Status**: Draft
+**Status**: Done
 
 **Input**: User description (se conserva literal; "HomepaymentPro" = HomePaymentControl): "Mejorar la presentación de HomepaymentPro (aplicación ya implementada en la spec 001) con un cambio, sin alterar ninguna funcionalidad ni dato existente. Segundo: rediseñar la apariencia visual de toda la aplicación para que resulte profesional y sobria: tipografía consistente, paleta de colores limitada definida en un único lugar, espaciado uniforme, jerarquía visual clara entre títulos, tablas, formularios y totales. El rediseño debe aplicarse también a los reportes de PDF y Excel para que transmitan la misma imagen profesional. Debe mantenerse el enfoque ya existente. La lógica de negocio, los cálculos, la API y el esquema de datos no deben cambiar en absoluto."
 
