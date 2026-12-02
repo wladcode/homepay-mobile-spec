@@ -1,9 +1,10 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { useDatos } from "../src/datos/contexto";
 import { PALETA_COLORES, type TipoGasto } from "../src/datos/modelo";
-import { impactoEliminarTipo, ordenarTipos } from "../src/logica/calculos";
+import { ordenarTipos } from "../src/logica/calculos";
 import { validarEliminarTipo, validarTipo } from "../src/logica/validaciones";
 import { Boton, BotonIcono, Campo, Etiqueta, Pantalla, Seccion } from "../src/ui/controles";
 import { mostrarDialogo } from "../src/ui/dialogo";
@@ -41,47 +42,17 @@ export default function PantallaCatalogo() {
     setForm(null);
   };
 
-  const elegirDestino = (tipo: TipoGasto) => {
-    const otros = tipos.filter((t) => t.id !== tipo.id);
-    mostrarDialogo("Reasignar a…", `Elige el tipo que recibirá los gastos y montos proyectados de "${tipo.nombre}".`, [
-      ...otros.map((destino) => ({
-        text: destino.nombre,
-        onPress: () =>
-          mostrarDialogo("Confirmar reasignación", `Los registros de "${tipo.nombre}" pasarán a "${destino.nombre}" y se eliminará el tipo. ¿Continuar?`, [
-            { text: "Cancelar", style: "cancel" },
-            { text: "Reasignar", onPress: () => eliminarTipo(tipo.id, { modo: "reasignar", destinoId: destino.id }) },
-          ]),
-      })),
-      { text: "Cancelar", style: "cancel" },
-    ]);
-  };
-
   const eliminar = (tipo: TipoGasto) => {
-    const permitido = validarEliminarTipo(tipo);
+    const permitido = validarEliminarTipo(tipo, datos);
     if (!permitido.ok) {
       mostrarDialogo("No se puede eliminar", permitido.error);
       return;
     }
-    const impacto = impactoEliminarTipo(datos, tipo.id);
-    if (impacto.numGastos === 0 && impacto.numMeses === 0) {
-      mostrarDialogo("Eliminar tipo", `¿Eliminar el tipo "${tipo.nombre}"?`, [
-        { text: "Cancelar", style: "cancel" },
-        { text: "Eliminar", style: "destructive", onPress: () => eliminarTipo(tipo.id, { modo: "eliminar" }) },
-      ]);
-      return;
-    }
-    mostrarDialogo("Eliminar tipo", `${impacto.texto}. ¿Qué deseas hacer con ellos?`, [
-      { text: "Reasignar a…", onPress: () => elegirDestino(tipo) },
-      {
-        text: "Eliminar todo",
-        style: "destructive",
-        onPress: () =>
-          mostrarDialogo("Confirmar eliminación", `Se eliminarán ${impacto.texto.replace(/ afectados?$/, "")} junto con el tipo "${tipo.nombre}". Esta acción no se puede deshacer.`, [
-            { text: "Cancelar", style: "cancel" },
-            { text: "Eliminar todo", style: "destructive", onPress: () => eliminarTipo(tipo.id, { modo: "eliminar" }) },
-          ]),
-      },
+    const numItems = datos.items.filter((i) => i.tipoId === tipo.id).length;
+    const textoItems = numItems === 1 ? "1 ítem" : `${numItems} ítems`;
+    mostrarDialogo("Eliminar tipo", `¿Eliminar el tipo "${tipo.nombre}" y sus ${textoItems}?`, [
       { text: "Cancelar", style: "cancel" },
+      { text: "Eliminar", style: "destructive", onPress: () => eliminarTipo(tipo.id) },
     ]);
   };
 
@@ -148,6 +119,13 @@ export default function PantallaCatalogo() {
                 <BotonIcono icono="↓" etiqueta={`Bajar ${t.nombre}`} deshabilitado={i === tipos.length - 1} onPress={() => moverTipo(t.id, "abajo")} />
               </FilaTabla>
               <View style={estilos.acciones}>
+                <Boton
+                  titulo={`Ítems (${datos.items.filter((x) => x.tipoId === t.id).length})`}
+                  variante="secundario"
+                  compacto
+                  accessibilityLabel={`Ítems de ${t.nombre}`}
+                  onPress={() => router.push({ pathname: "/items", params: { tipoId: t.id } })}
+                />
                 <Boton
                   titulo="Editar"
                   variante="secundario"

@@ -20,8 +20,17 @@ export type Gasto = {
   fecha: Fecha;
   monto: Centavos;
   tipoId: string;
+  /** Ítem del catálogo (spec 003). Falta en los gastos anteriores a la v2 ("sin ítem"). */
+  itemId?: string;
   descripcion?: string;
   reposicion: boolean;
+  modificado: MarcaTiempo;
+};
+
+export type ItemCatalogo = {
+  id: string;
+  tipoId: string;
+  nombre: string;
   modificado: MarcaTiempo;
 };
 
@@ -40,7 +49,7 @@ export type PresupuestoMensual = {
   modificado: MarcaTiempo;
 };
 
-export type EntidadEliminada = "gasto" | "tipo" | "presupuesto";
+export type EntidadEliminada = "gasto" | "tipo" | "presupuesto" | "item";
 
 export type RegistroEliminado = {
   entidad: EntidadEliminada;
@@ -48,12 +57,13 @@ export type RegistroEliminado = {
   eliminado: MarcaTiempo;
 };
 
-export const VERSION_ESQUEMA = 1;
+export const VERSION_ESQUEMA = 2;
 
 export type Datos = {
   version: typeof VERSION_ESQUEMA;
   catalogoConfirmado: boolean;
   tipos: TipoGasto[];
+  items: ItemCatalogo[];
   gastos: Gasto[];
   presupuestos: PresupuestoMensual[];
   eliminados: RegistroEliminado[];
@@ -81,4 +91,19 @@ export const TIPOS_PREDETERMINADOS: readonly TipoBase[] = [
   { id: "pago-deudas", nombre: "pago de deudas", color: "#C62828", descripcion: "Cuotas de préstamos y tarjetas de crédito", orden: 2, predeterminado: true },
   { id: "servicios-basicos", nombre: "servicios básicos", color: "#1565C0", descripcion: "Luz, agua, teléfono e internet", orden: 3, predeterminado: true },
   { id: "otros", nombre: "otros", color: "#546E7A", descripcion: "Gastos que no encajan en los demás tipos", orden: 4, predeterminado: true },
+];
+
+/** Marca antigua de los ítems sugeridos: cualquier cambio del usuario es más reciente (research R4). */
+export const MARCA_SUGERIDOS: MarcaTiempo = "2000-01-01T00:00:00.000Z";
+
+const sugeridos = (tipoId: string, entradas: readonly [slug: string, nombre: string][]): ItemCatalogo[] =>
+  entradas.map(([slug, nombre]) => ({ id: `${tipoId}--${slug}`, tipoId, nombre, modificado: MARCA_SUGERIDOS }));
+
+/** Ítems sugeridos de los tipos predeterminados, con id fijo "<tipoId>--<slug>" (FR-003). */
+export const ITEMS_SUGERIDOS: readonly ItemCatalogo[] = [
+  ...sugeridos("necesarios", [["alimentacion", "alimentación"], ["educacion", "educación"], ["salud", "salud"], ["transporte", "transporte"], ["vivienda", "vivienda"]]),
+  ...sugeridos("no-necesarios", [["comida-fuera", "comida fuera"], ["entretenimiento", "entretenimiento"], ["ropa", "ropa"], ["suscripciones", "suscripciones"]]),
+  ...sugeridos("pago-deudas", [["prestamo", "préstamo"], ["tarjeta-de-credito", "tarjeta de crédito"]]),
+  ...sugeridos("servicios-basicos", [["agua", "agua"], ["internet", "internet"], ["luz", "luz"], ["telefono", "teléfono"]]),
+  ...sugeridos("otros", [["varios", "varios"]]),
 ];

@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { useDatos } from "../src/datos/contexto";
-import { ordenarTipos } from "../src/logica/calculos";
+import { itemsDeTipo, ordenarTipos } from "../src/logica/calculos";
 import { Boton, Pantalla, Seccion } from "../src/ui/controles";
 import { FilaTabla } from "../src/ui/Tabla";
 import { Tarjeta } from "../src/ui/Tarjeta";
@@ -33,6 +33,7 @@ export default function ConfirmarCatalogo() {
               <View style={estilos.flex}>
                 <Texto style={estilos.nombre}>{t.nombre}</Texto>
                 {t.descripcion ? <Texto nivel="secundario">{t.descripcion}</Texto> : null}
+                <ItemsDelTipo nombres={itemsDeTipo(datos.items, t.id).map((i) => i.nombre)} />
               </View>
             </FilaTabla>
           ))}
@@ -44,7 +45,15 @@ export default function ConfirmarCatalogo() {
   );
 }
 
+const ItemsDelTipo = ({ nombres }: { nombres: string[] }) =>
+  nombres.length > 0 ? (
+    <Texto nivel="secundario" style={estilos.items}>
+      {nombres.join(", ")}
+    </Texto>
+  ) : null;
+
 const estilos = StyleSheet.create({
+  items: { fontStyle: "italic" },
   flex: { flex: 1 },
   nombre: { fontWeight: "600" },
   punto: { width: espacio.m, height: espacio.m, borderRadius: espacio.m / 2 },

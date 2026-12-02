@@ -6,13 +6,13 @@ import {
   comparativaMeses,
   filtrarGastos,
   hayDatos,
-  impactoEliminarTipo,
   proyectadoVsReal,
   rangoPeriodo,
   resumenDia,
   resumenPorTipo,
 } from "../../src/logica/calculos";
-import { datos, gasto, presupuesto, tipoPersonalizado, tiposBase } from "./ayuda";
+import { ITEMS_SUGERIDOS } from "../../src/datos/modelo";
+import { datos, gasto, item, presupuesto, tipoPersonalizado, tiposBase } from "./ayuda";
 
 const DIA = "2026-11-18";
 
@@ -50,40 +50,27 @@ describe("US1 resumen del día", () => {
   });
 });
 
-describe("US2 eliminar tipo personalizado", () => {
-  const ent = tipoPersonalizado("ent", "entretenimiento");
-  const base = datos({
-    tipos: [...tiposBase(), ent],
-    gastos: Array.from({ length: 5 }, (_, i) => gasto({ fecha: `2026-0${i + 1}-10`, monto: 1000, tipoId: "ent" })),
-    presupuestos: [
-      presupuesto({ id: "2026-01", proyectados: { otros: 5000, ent: 3000 } }),
-      presupuesto({ id: "2026-02", proyectados: { ent: 2000 } }),
-      presupuesto({ id: "2026-03", proyectados: { otros: 100 } }),
-    ],
-  });
+describe("eliminar tipo personalizado (spec 003, FR-011)", () => {
+  const mascotas = tipoPersonalizado("m", "mascotas");
   const AHORA = "2026-11-27T10:00:00.000Z";
-
-  it("impacto", () => {
-    expect(impactoEliminarTipo(base, "ent")).toEqual({ numGastos: 5, numMeses: 2, texto: "5 gastos y 2 meses de presupuesto afectados" });
+  const base = datos({
+    tipos: [...tiposBase(), mascotas],
+    items: [...ITEMS_SUGERIDOS, item({ id: "comida", tipoId: "m", nombre: "comida" }), item({ id: "vet", tipoId: "m", nombre: "veterinario" })],
+    gastos: [gasto({ fecha: "2026-03-01", monto: 100, tipoId: "otros", itemId: "otros--varios" })],
+    presupuestos: [presupuesto({ id: "2026-03", proyectados: { otros: 100 } })],
   });
 
-  it("reasignar suma proyectados y mueve gastos", () => {
-    const r = aplicarEliminarTipo(base, "ent", { modo: "reasignar", destinoId: "otros" }, AHORA);
-    expect(r.presupuestos[0]?.proyectados).toEqual({ otros: 8000 });
-    expect(r.presupuestos[1]?.proyectados).toEqual({ otros: 2000 });
-    expect(r.presupuestos[2]).toBe(base.presupuestos[2]);
-    expect(r.gastos.every((g) => g.tipoId === "otros" && g.modificado === AHORA)).toBe(true);
-    expect(r.tipos.some((t) => t.id === "ent")).toBe(false);
-    expect(r.eliminados).toEqual([{ entidad: "tipo", id: "ent", eliminado: AHORA }]);
-  });
-
-  it("eliminar quita gastos y proyectados", () => {
-    const r = aplicarEliminarTipo(base, "ent", { modo: "eliminar" }, AHORA);
-    expect(r.gastos).toHaveLength(0);
-    expect(r.eliminados.filter((e) => e.entidad === "gasto")).toHaveLength(5);
-    expect(r.eliminados.filter((e) => e.entidad === "tipo")).toHaveLength(1);
-    expect(r.presupuestos[0]?.proyectados).toEqual({ otros: 5000 });
-    expect(r.presupuestos[1]?.proyectados).toEqual({});
+  it("quita el tipo y todos sus ítems y los registra", () => {
+    const r = aplicarEliminarTipo(base, "m", AHORA);
+    expect(r.tipos.some((t) => t.id === "m")).toBe(false);
+    expect(r.items).toEqual([...ITEMS_SUGERIDOS]);
+    expect(r.eliminados).toEqual([
+      { entidad: "tipo", id: "m", eliminado: AHORA },
+      { entidad: "item", id: "comida", eliminado: AHORA },
+      { entidad: "item", id: "vet", eliminado: AHORA },
+    ]);
+    expect(r.gastos).toBe(base.gastos);
+    expect(r.presupuestos).toBe(base.presupuestos);
   });
 });
 

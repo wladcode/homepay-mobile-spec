@@ -2,7 +2,7 @@ import * as Crypto from "expo-crypto";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert } from "react-native";
 
-import { aplicarEliminarTipo, type OpcionEliminarTipo } from "../logica/calculos";
+import { aplicarEliminarItem, aplicarEliminarTipo, aplicarMoverItem } from "../logica/calculos";
 import { ahoraISO, anioActual } from "../logica/fechas";
 import { cargarDatos, datosIniciales, ErrorLecturaDatos, guardarDatos } from "./almacen";
 import type { Datos, Gasto, PresupuestoMensual, TipoGasto } from "./modelo";
@@ -22,7 +22,10 @@ type ValorContexto = {
   crearTipo: (t: NuevoTipo) => void;
   editarTipo: (id: string, cambios: Partial<NuevoTipo>) => void;
   moverTipo: (id: string, direccion: "arriba" | "abajo") => void;
-  eliminarTipo: (id: string, opcion: OpcionEliminarTipo) => void;
+  eliminarTipo: (id: string) => void;
+  crearItem: (tipoId: string, nombre: string) => void;
+  editarItem: (id: string, cambios: { nombre: string; tipoId: string }) => void;
+  eliminarItem: (id: string) => void;
   guardarPresupuesto: (p: Omit<PresupuestoMensual, "modificado">) => void;
   eliminarPresupuesto: (id: string) => void;
   reemplazarDatos: (resultado: Datos) => void;
@@ -128,7 +131,21 @@ export const DatosProvider = ({ children, cargando }: { children: ReactNode; car
             ),
           };
         }),
-      eliminarTipo: (id, opcion) => actualizar((d) => aplicarEliminarTipo(d, id, opcion, ahoraISO())),
+      eliminarTipo: (id) => actualizar((d) => aplicarEliminarTipo(d, id, ahoraISO())),
+      crearItem: (tipoId, nombre) =>
+        actualizar((d) => ({
+          ...d,
+          items: [...d.items, { id: Crypto.randomUUID(), tipoId, nombre: nombre.trim(), modificado: ahoraISO() }],
+        })),
+      editarItem: (id, { nombre, tipoId }) =>
+        actualizar((d) => {
+          const ahora = ahoraISO();
+          const anterior = d.items.find((i) => i.id === id);
+          if (!anterior) return d;
+          const renombrado = { ...d, items: d.items.map((i) => (i.id === id ? { ...i, nombre: nombre.trim(), modificado: ahora } : i)) };
+          return anterior.tipoId === tipoId ? renombrado : aplicarMoverItem(renombrado, id, tipoId, ahora);
+        }),
+      eliminarItem: (id) => actualizar((d) => aplicarEliminarItem(d, id, ahoraISO())),
       guardarPresupuesto: (p) =>
         actualizar((d) => ({
           ...d,

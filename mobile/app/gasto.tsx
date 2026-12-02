@@ -1,13 +1,13 @@
 import { Redirect, router, Stack, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { useDatos } from "../src/datos/contexto";
-import { ordenarTipos } from "../src/logica/calculos";
 import { centavosATexto } from "../src/logica/dinero";
 import { anioActual, esFechaValida, hoy, sumarDias } from "../src/logica/fechas";
 import { validarGasto, type ErroresGasto } from "../src/logica/validaciones";
-import { Boton, BotonIcono, Campo, Chip, Etiqueta, Fila, FilaChips, Interruptor, MensajeError, Pantalla } from "../src/ui/controles";
+import { Boton, BotonIcono, Campo, Fila, Interruptor, Pantalla } from "../src/ui/controles";
+import { SelectorItem } from "../src/ui/SelectorItem";
 import { Tarjeta } from "../src/ui/Tarjeta";
 import { espacio } from "../src/ui/tema";
 
@@ -25,21 +25,24 @@ export default function PantallaGasto() {
   );
   const [montoTexto, setMontoTexto] = useState(existente ? centavosATexto(existente.monto) : "");
   const [tipoId, setTipoId] = useState(existente?.tipoId ?? "");
+  // Un gasto antiguo sin ítem abre con su categoría y el ítem vacío (FR-020).
+  const [itemId, setItemId] = useState(existente?.itemId ?? "");
   const [descripcion, setDescripcion] = useState(existente?.descripcion ?? "");
   const [reposicion, setReposicion] = useState(existente?.reposicion ?? false);
   const [errores, setErrores] = useState<ErroresGasto>({});
 
-  const tipos = useMemo(() => ordenarTipos(datos.tipos), [datos.tipos]);
-
   if (!datos.catalogoConfirmado) return <Redirect href="/confirmar-catalogo" />;
 
   const guardar = () => {
-    const r = validarGasto({ montoTexto, fecha, tipoId }, { anioSeleccionado, hoy: hoy(), tipos: datos.tipos });
+    const r = validarGasto(
+      { montoTexto, fecha, tipoId, itemId },
+      { anioSeleccionado, hoy: hoy(), tipos: datos.tipos, items: datos.items },
+    );
     if (!r.ok) {
       setErrores(r.errores);
       return;
     }
-    const gasto = { fecha, monto: r.monto, tipoId, descripcion: descripcion.trim() || undefined, reposicion };
+    const gasto = { fecha, monto: r.monto, tipoId, itemId, descripcion: descripcion.trim() || undefined, reposicion };
     if (existente) editarGasto(existente.id, gasto);
     else agregarGasto(gasto);
     router.back();
@@ -62,15 +65,17 @@ export default function PantallaGasto() {
           </Fila>
         </View>
         <Campo etiqueta="Monto ($)" value={montoTexto} onChangeText={setMontoTexto} keyboardType="decimal-pad" placeholder="0,00" error={errores.monto} />
-        <View style={{ gap: espacio.xs }}>
-          <Etiqueta>Tipo</Etiqueta>
-          <FilaChips>
-            {tipos.map((t) => (
-              <Chip key={t.id} titulo={t.nombre} color={t.color} activo={tipoId === t.id} onPress={() => setTipoId(t.id)} />
-            ))}
-          </FilaChips>
-          {errores.tipo ? <MensajeError texto={errores.tipo} /> : null}
-        </View>
+        <SelectorItem
+          tipos={datos.tipos}
+          items={datos.items}
+          tipoId={tipoId}
+          itemId={itemId}
+          onCambiar={(nuevoTipoId, nuevoItemId) => {
+            setTipoId(nuevoTipoId);
+            setItemId(nuevoItemId);
+          }}
+          error={errores.tipo}
+        />
         <Campo etiqueta="Descripción (opcional)" value={descripcion} onChangeText={setDescripcion} />
         <Interruptor etiqueta="Es una reposición" valor={reposicion} onCambio={setReposicion} />
       </Tarjeta>

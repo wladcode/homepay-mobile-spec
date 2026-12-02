@@ -6,12 +6,18 @@ import {
   validarTipo,
   type FormularioPresupuesto,
 } from "../../src/logica/validaciones";
-import { tipoPersonalizado, tiposBase } from "./ayuda";
+import { ITEMS_SUGERIDOS } from "../../src/datos/modelo";
+import { datos, gasto, presupuesto, tipoPersonalizado, tiposBase } from "./ayuda";
 
 describe("validarGasto", () => {
   const HOY = "2026-11-18";
-  const ctx = { anioSeleccionado: 2026, hoy: HOY, tipos: tiposBase() };
-  const validar = (montoTexto: string, fecha = HOY, tipoId = "servicios-basicos") => validarGasto({ montoTexto, fecha, tipoId }, ctx);
+  const ctx = { anioSeleccionado: 2026, hoy: HOY, tipos: [...tiposBase(), tipoPersonalizado("m", "mascotas")], items: ITEMS_SUGERIDOS };
+  const validar = (montoTexto: string, fecha = HOY, tipoId = "servicios-basicos", itemId = "servicios-basicos--luz") =>
+    validarGasto({ montoTexto, fecha, tipoId, itemId }, ctx);
+  const errorTipo = (tipoId: string, itemId: string) => {
+    const r = validar("10", HOY, tipoId, itemId);
+    return r.ok ? null : r.errores.tipo;
+  };
 
   it.each(["0", "-50"])("monto %s → mayor a cero", (m) => {
     const r = validar(m);
@@ -37,11 +43,15 @@ describe("validarGasto", () => {
     expect(r.errores.fecha).toBe("La fecha debe estar dentro del año seleccionado (2026)");
   });
 
-  it("tipo inexistente", () => {
-    const r = validar("10", HOY, "nada");
-    if (r.ok) throw new Error();
-    expect(r.errores.tipo).toBe("Selecciona un tipo de gasto");
-  });
+  it("sin categoría", () => expect(errorTipo("", "")).toBe("Selecciona una categoría y un ítem"));
+  it("categoría sin ítems", () => expect(errorTipo("m", "")).toBe("No hay ítems disponibles para esta categoría"));
+  it("categoría con ítems y sin ítem", () => expect(errorTipo("servicios-basicos", "")).toBe("Selecciona un ítem"));
+  it.each([
+    ["categoría inexistente", "nada", "servicios-basicos--luz"],
+    ["ítem inexistente", "servicios-basicos", "nada"],
+    ["ítem de otra categoría", "necesarios", "servicios-basicos--luz"],
+  ])("%s", (_caso, tipoId, itemId) =>
+    expect(errorTipo(tipoId, itemId)).toBe("La categoría o el ítem seleccionados ya no existen en el catálogo"));
 
   it("válido", () => expect(validar("25")).toEqual({ ok: true, monto: 2500 }));
 });
@@ -63,8 +73,31 @@ describe("validarTipo", () => {
     expect(validarTipo({ id: "necesarios", nombre: "necesarios", color: "#000000", descripcion: "x" }, tipos).ok).toBe(true));
   it("editar el propio personalizado sin cambiar nombre es válido", () =>
     expect(validarTipo({ id: "h", nombre: "Hogar", color: "#000000" }, tipos).ok).toBe(true));
+});
+
+describe("validarEliminarTipo (US3)", () => {
+  const m = tipoPersonalizado("m", "mascotas");
+  const conGastos = (n: number) => Array.from({ length: n }, () => gasto({ fecha: "2026-03-01", monto: 100, tipoId: "m" }));
+  const sufijo = "Para eliminarlo, primero cambia o elimina esos gastos y quita sus montos proyectados.";
+
   it("no se puede eliminar un predeterminado", () =>
-    expect(validarEliminarTipo(tiposBase()[0]!)).toEqual({ ok: false, error: "Este tipo de gasto no puede ser eliminado" }));
+    expect(validarEliminarTipo(tiposBase()[0]!, datos())).toEqual({ ok: false, error: "Este tipo de gasto no puede ser eliminado" }));
+  it("con 2 gastos", () =>
+    expect(validarEliminarTipo(m, datos({ gastos: conGastos(2) }))).toEqual({
+      ok: false,
+      error: `"mascotas" tiene 2 gastos y 0 meses de presupuesto asociados. ${sufijo}`,
+    }));
+  it("singular", () =>
+    expect(validarEliminarTipo(m, datos({ gastos: conGastos(1), presupuestos: [presupuesto({ id: "2026-03", proyectados: { m: 100 } })] }))).toEqual({
+      ok: false,
+      error: `"mascotas" tiene 1 gasto y 1 mes de presupuesto asociados. ${sufijo}`,
+    }));
+  it("sin gastos y con proyectado en marzo", () => {
+    const r = validarEliminarTipo(m, datos({ presupuestos: [presupuesto({ id: "2026-03", proyectados: { m: 100 } })] }));
+    expect(r.ok ? null : r.error).toContain("0 gastos y 1 mes de presupuesto");
+  });
+  it("sin vínculos (los gastos eliminados no cuentan)", () =>
+    expect(validarEliminarTipo(m, datos({ eliminados: [{ entidad: "gasto", id: "x", eliminado: "2026-03-01T00:00:00.000Z" }] }))).toEqual({ ok: true }));
 });
 
 describe("validarPresupuesto", () => {
