@@ -1,0 +1,49 @@
+[
+ [
+  "Comparativa entre meses"
+ ],
+ [
+  "Año: 2026"
+ ],
+ [
+  "Periodo: Febrero a marzo 2026"
+ ],
+ [
+  "Tipo: Todos"
+ ],
+ [
+  "Reposición: Todos"
+ ],
+ [
+  "Generado: 27/11/2026 14:03"
+ ],
+ [],
+ [
+  "Tipo",
+  "Febrero 2026",
+  "Marzo 2026",
+  "Diferencia $",
+  "Diferencia %"
+ ],
+ [
+  "necesarios",
+  500,
+  123.45,
+  -376.55,
+  -75.31
+ ],
+ [
+  "otros",
+  0,
+  999.99,
+  999.99,
+  "—"
+ ],
+ [
+  "Total",
+  500,
+  1123.44,
+  623.44,
+  124.688
+ ]
+]

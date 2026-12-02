@@ -1,5 +1,7 @@
 import {
+  COLORES_FABRICA_ANTERIORES,
   ITEMS_SUGERIDOS,
+  TIPOS_PREDETERMINADOS,
   VERSION_ESQUEMA,
   type Centavos,
   type Datos,
@@ -52,6 +54,42 @@ export const migrarDatos = <T extends ContenidoVersionado>(contenido: T): Migrad
     version: VERSION_ESQUEMA,
     items: ITEMS_SUGERIDOS.filter((i) => idsTipos.has(i.tipoId)).map((i) => ({ ...i })),
   };
+};
+
+// ---------- Colores de fábrica (spec 002, FR-010) ----------
+
+const COLORES_FABRICA_NUEVOS: ReadonlyMap<string, string> = new Map(TIPOS_PREDETERMINADOS.map((t) => [t.id, t.color]));
+
+const mismoColor = (a: string, b: string | undefined): boolean => b !== undefined && a.toUpperCase() === b.toUpperCase();
+
+/** Color de fábrica (anterior o nuevo) de un tipo predeterminado. */
+const esColorFabrica = (t: TipoGasto): boolean =>
+  t.predeterminado && (mismoColor(t.color, COLORES_FABRICA_ANTERIORES[t.id]) || mismoColor(t.color, COLORES_FABRICA_NUEVOS.get(t.id)));
+
+/**
+ * Pasa al color nuevo cada categoría predeterminada que conserva exactamente su color de fábrica anterior.
+ * No cambia `modificado` ni otro campo; es idempotente. No es un cambio de esquema (sigue en v2).
+ */
+export const actualizarColoresFabrica = <T extends TipoGasto>(tipos: readonly T[]): T[] =>
+  tipos.map((t) => {
+    const nuevo = COLORES_FABRICA_NUEVOS.get(t.id);
+    return t.predeterminado && nuevo && mismoColor(t.color, COLORES_FABRICA_ANTERIORES[t.id]) ? { ...t, color: nuevo } : t;
+  });
+
+/**
+ * Al combinar, un color elegido por el usuario nunca se reemplaza por uno de fábrica: si el registro
+ * ganador tiene color de fábrica y el perdedor uno propio, se conserva el del perdedor.
+ */
+const respetarColorUsuario = (combinados: TipoGasto[], locales: readonly TipoGasto[], externos: readonly TipoGasto[]): TipoGasto[] => {
+  const mapaLocal = indexar(locales);
+  const mapaExterno = indexar(externos);
+  return combinados.map((ganador) => {
+    const local = mapaLocal.get(ganador.id);
+    const externo = mapaExterno.get(ganador.id);
+    if (!ganador.predeterminado || !local || !externo || !esColorFabrica(ganador)) return ganador;
+    const perdedor = ganador === externo ? local : externo;
+    return esColorFabrica(perdedor) ? ganador : { ...ganador, color: perdedor.color };
+  });
 };
 
 export const nombreRespaldo = (fecha: string): string => `HomePaymentControl-respaldo-${fecha}.json`;
@@ -297,7 +335,8 @@ const TIPO_RESERVA = "otros";
  */
 export const combinar = (local: Datos, respaldo: Respaldo): { resultado: Datos; resumen: ResumenCombinacion } => {
   const resumen: ResumenCombinacion = { nuevos: 0, actualizados: 0, sinCambios: 0 };
-  const conTipos = reapuntar(respaldo.datos, mapearTipos(local.tipos, respaldo.datos));
+  const entrante = { ...respaldo.datos, tipos: actualizarColoresFabrica(respaldo.datos.tipos) };
+  const conTipos = reapuntar(entrante, mapearTipos(local.tipos, entrante));
   const externo = reapuntarItems(conTipos, mapearItems(local.items, conTipos));
 
   const tipos = combinarEntidad("tipo", local.tipos, local.eliminados, externo.tipos, externo.eliminados, resumen);
@@ -323,7 +362,7 @@ export const combinar = (local: Datos, respaldo: Respaldo): { resultado: Datos; 
   return {
     resultado: {
       ...local,
-      tipos: tipos.registros.sort((a, b) => a.orden - b.orden),
+      tipos: respetarColorUsuario(tipos.registros, local.tipos, externo.tipos).sort((a, b) => a.orden - b.orden),
       items: itemsVigentes,
       gastos: gastos.registros
         .map((g) => alinearConItem(g, mapaItems))

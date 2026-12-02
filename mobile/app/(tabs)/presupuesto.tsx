@@ -1,21 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useDatos } from "../../src/datos/contexto";
 import type { PresupuestoMensual } from "../../src/datos/modelo";
-import { ordenarTipos, proyectadoVsReal } from "../../src/logica/calculos";
+import { avancePresupuesto, ordenarTipos, proyectadoVsReal } from "../../src/logica/calculos";
 import { centavosATexto, formatearMonto } from "../../src/logica/dinero";
 import { anioActual, conMayuscula, mesId, NOMBRES_MES, nombreMes } from "../../src/logica/fechas";
+import { TiraMeses } from "../../src/ui/TiraMeses";
 import { validarPresupuesto, type ErrorPartida, type ErroresPresupuesto, type FormularioPresupuesto, type PartidaTexto } from "../../src/logica/validaciones";
-import { Aviso, Nota } from "../../src/ui/Aviso";
-import { Boton, BotonIcono, Campo, Chip, FilaChips, MensajeError, Pantalla, Seccion } from "../../src/ui/controles";
+import { Aviso, AvisoPresupuesto } from "../../src/ui/Aviso";
+import { BarraAvance } from "../../src/ui/BarraAvance";
+import { CifraProtagonista } from "../../src/ui/CifraProtagonista";
+import { Boton, BotonIcono, Campo, MensajeError, Pantalla, Seccion } from "../../src/ui/controles";
 import { mostrarDialogo } from "../../src/ui/dialogo";
+import { EstadoVacio, MENSAJE_SIN_DATOS } from "../../src/ui/EstadoVacio";
 import { Monto } from "../../src/ui/Monto";
-import { SinDatos } from "../../src/ui/SinDatos";
 import { CeldaNumero, CeldaPrincipal, EncabezadoTabla, FilaTabla } from "../../src/ui/Tabla";
 import { Tarjeta } from "../../src/ui/Tarjeta";
 import { Texto } from "../../src/ui/Texto";
-import { colores, colorSaldoLibre, espacio } from "../../src/ui/tema";
+import { colorSaldoLibre, espacio } from "../../src/ui/tema";
 import { Total } from "../../src/ui/Total";
 
 const mesInicial = (anio: number) => (anio === anioActual() ? new Date().getMonth() + 1 : 1);
@@ -47,7 +50,7 @@ const EditorPartidas = ({
   nombreNuevo: string;
 }) => (
   <Seccion titulo={titulo}>
-    <Tarjeta style={{ gap: espacio.m }}>
+    <Tarjeta style={estilos.formulario}>
       {partidas.length === 0 ? <Texto nivel="secundario">Sin partidas</Texto> : null}
       {partidas.map((p, i) => (
         <View key={i} style={estilos.partida}>
@@ -70,7 +73,7 @@ const EditorPartidas = ({
             />
           </View>
           <View style={estilos.quitar}>
-            <BotonIcono icono="✕" etiqueta={`Quitar ${p.nombre || "partida"}`} onPress={() => onCambio(partidas.filter((_, j) => j !== i))} />
+            <BotonIcono icono="cerrar" etiqueta={`Quitar ${p.nombre || "partida"}`} onPress={() => onCambio(partidas.filter((_, j) => j !== i))} />
           </View>
         </View>
       ))}
@@ -85,10 +88,13 @@ export default function PantallaPresupuesto() {
   const [form, setForm] = useState<FormularioPresupuesto | null>(null);
   const [errores, setErrores] = useState<ErroresPresupuesto>({});
 
-  useEffect(() => {
+  // Al cambiar de año se reinicia la selección (se ajusta durante el render, sin efecto).
+  const [anioPrevio, setAnioPrevio] = useState(anioSeleccionado);
+  if (anioPrevio !== anioSeleccionado) {
+    setAnioPrevio(anioSeleccionado);
     setMesNumero(mesInicial(anioSeleccionado));
     setForm(null);
-  }, [anioSeleccionado]);
+  }
 
   const mes = mesId(anioSeleccionado, mesNumero);
   const resumen = useMemo(() => proyectadoVsReal(datos, mes), [datos, mes]);
@@ -128,12 +134,8 @@ export default function PantallaPresupuesto() {
 
   return (
     <Pantalla>
-      <FilaChips>
-        {NOMBRES_MES.map((nombre, i) => (
-          <Chip key={nombre} titulo={conMayuscula(nombre.slice(0, 3))} activo={mesNumero === i + 1} onPress={() => cambiarMes(i + 1)} />
-        ))}
-      </FilaChips>
-      <Texto nivel="tituloSeccion" accessibilityRole="header" style={estilos.mes}>
+      <TiraMeses anio={anioSeleccionado} seleccion={mes} etiqueta="Mes" onCambio={(m) => cambiarMes(Number(m.slice(5, 7)))} />
+      <Texto nivel="tituloSeccion" accessibilityRole="header">
         {conMayuscula(nombreMes(mes))}
       </Texto>
 
@@ -141,7 +143,7 @@ export default function PantallaPresupuesto() {
         <>
           <EditorPartidas titulo="Fuentes de ingreso" partidas={form.ingresos} errores={errores.ingresos} onCambio={cambiarLista("ingresos")} nombreNuevo="" />
           <Seccion titulo="Gastos proyectados por tipo">
-            <Tarjeta style={{ gap: espacio.m }}>
+            <Tarjeta style={estilos.formulario}>
               {tipos.map((t) => (
                 <Campo
                   key={t.id}
@@ -166,9 +168,15 @@ export default function PantallaPresupuesto() {
         </>
       ) : (
         <>
+          <CifraProtagonista rotulo="Total real" centavos={resumen.totales.real}>
+            <BarraAvance
+              avance={resumen.sinPresupuesto ? null : avancePresupuesto(resumen.totales.real, resumen.totales.proyectado)}
+              nombreMes={NOMBRES_MES[mesNumero - 1] ?? ""}
+            />
+          </CifraProtagonista>
           {resumen.sinPresupuesto ? (
             <>
-              <Nota texto="Este mes está sin presupuesto: se muestran solo los gastos reales." />
+              <Aviso tipo="informativo" texto="Este mes está sin presupuesto: se muestran solo los gastos reales." />
               <Boton titulo="Crear presupuesto" onPress={editar} />
             </>
           ) : (
@@ -177,14 +185,14 @@ export default function PantallaPresupuesto() {
 
           {resumen.filas.some((f) => f.aviso) ? (
             <Seccion titulo="Avisos">
-              {resumen.filas.map((f) => (f.aviso ? <Aviso key={f.tipo.id} aviso={f.aviso} nombreTipo={f.tipo.nombre} /> : null))}
+              {resumen.filas.map((f) => (f.aviso ? <AvisoPresupuesto key={f.tipo.id} aviso={f.aviso} nombreTipo={f.tipo.nombre} /> : null))}
             </Seccion>
           ) : null}
 
           <Seccion titulo={resumen.sinPresupuesto ? "Gasto real por tipo" : "Proyectado frente a real"}>
             <Tarjeta>
               {resumen.filas.length === 0 ? (
-                <SinDatos />
+                <EstadoVacio texto={MENSAJE_SIN_DATOS} icono="vacio-grafico" />
               ) : resumen.sinPresupuesto ? (
                 <>
                   <EncabezadoTabla columnas={["Tipo", "Real"]} />
@@ -198,7 +206,6 @@ export default function PantallaPresupuesto() {
                       </CeldaNumero>
                     </FilaTabla>
                   ))}
-                  <Total etiqueta="Total real" centavos={resumen.totales.real} />
                 </>
               ) : (
                 <>
@@ -222,7 +229,7 @@ export default function PantallaPresupuesto() {
                   <Total
                     etiqueta="Total proyectado"
                     centavos={resumen.totales.proyectado}
-                    detalle={`Real ${formatearMonto(resumen.totales.real)} · Diferencia ${formatearMonto(resumen.totales.diferencia)}`}
+                    detalle={`Diferencia ${formatearMonto(resumen.totales.diferencia)}`}
                   />
                 </>
               )}
@@ -253,7 +260,7 @@ export default function PantallaPresupuesto() {
                 )}
                 <Total etiqueta="Saldo libre" centavos={resumen.saldoLibre ?? 0} color={colorSaldoLibre(resumen.saldoLibre ?? 0)} />
               </Tarjeta>
-              <Boton titulo="Eliminar presupuesto" variante="peligro" onPress={confirmarEliminar} />
+              <Boton titulo="Eliminar presupuesto" variante="destructivo" onPress={confirmarEliminar} />
             </Seccion>
           ) : null}
         </>
@@ -262,10 +269,12 @@ export default function PantallaPresupuesto() {
   );
 }
 
+const ANCHO_MONTO = 120;
+
 const estilos = StyleSheet.create({
-  flex: { flex: 1, minWidth: 120 },
-  mes: { color: colores.texto, marginTop: espacio.s },
-  partida: { flexDirection: "row", alignItems: "flex-start", gap: espacio.s, flexWrap: "wrap" },
-  monto: { width: 120 },
-  quitar: { paddingTop: espacio.l },
+  flex: { flex: 1, minWidth: ANCHO_MONTO },
+  formulario: { gap: espacio[4] },
+  partida: { flexDirection: "row", alignItems: "flex-start", gap: espacio[2], flexWrap: "wrap" },
+  monto: { width: ANCHO_MONTO },
+  quitar: { paddingTop: espacio[6] },
 });

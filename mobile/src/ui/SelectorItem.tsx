@@ -7,7 +7,7 @@ import { ERROR_SIN_ITEMS } from "../logica/validaciones";
 import { Campo, MensajeError } from "./controles";
 import { FilaTabla } from "./Tabla";
 import { Texto } from "./Texto";
-import { espacio } from "./tema";
+import { espacio, radio } from "./tema";
 
 type Props = {
   tipos: readonly TipoGasto[];
@@ -46,6 +46,7 @@ export const SelectorItem = ({ tipos, items, tipoId, itemId, onCambiar, error }:
         placeholder="Busca por categoría o ítem"
         ayuda="Busca por categoría o ítem"
         autoCorrect={false}
+        icono="buscar"
       />
 
       {buscando ? (
@@ -70,7 +71,7 @@ export const SelectorItem = ({ tipos, items, tipoId, itemId, onCambiar, error }:
         <View style={estilos.contenedor}>
           <Texto accessibilityLiveRegion="polite">
             <Texto nivel="secundario">Selección: </Texto>
-            <Texto style={estilos.seleccion}>{`${tipo.nombre} › ${item?.nombre ?? "—"}`}</Texto>
+            <Texto peso="medio">{`${tipo.nombre} › ${item?.nombre ?? "—"}`}</Texto>
           </Texto>
           {tipoSinItems ? <Texto nivel="secundario">{ERROR_SIN_ITEMS}</Texto> : null}
         </View>
@@ -81,8 +82,7 @@ export const SelectorItem = ({ tipos, items, tipoId, itemId, onCambiar, error }:
 };
 
 const estilos = StyleSheet.create({
-  contenedor: { gap: espacio.s },
+  contenedor: { gap: espacio[2] },
   flex: { flex: 1 },
-  seleccion: { fontWeight: "600" },
-  punto: { width: espacio.m, height: espacio.m, borderRadius: espacio.m / 2 },
+  punto: { width: espacio[3], height: espacio[3], borderRadius: radio.completo },
 });

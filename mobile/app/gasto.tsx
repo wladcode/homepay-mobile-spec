@@ -55,12 +55,12 @@ export default function PantallaGasto() {
   return (
     <Pantalla>
       <Stack.Screen options={{ title: existente ? "Editar gasto" : "Nuevo gasto" }} />
-      <Tarjeta style={{ gap: espacio.l }}>
-        <View style={{ gap: espacio.xs }}>
+      <Tarjeta style={{ gap: espacio[4] }}>
+        <View style={{ gap: espacio[2] }}>
           <Campo etiqueta="Fecha (AAAA-MM-DD)" value={fecha} onChangeText={setFecha} error={errores.fecha} autoCorrect={false} maxLength={10} />
           <Fila>
-            <BotonIcono icono="◀" etiqueta="Día anterior" onPress={() => moverFecha(-1)} />
-            <BotonIcono icono="▶" etiqueta="Día siguiente" onPress={() => moverFecha(1)} />
+            <BotonIcono icono="anterior" etiqueta="Día anterior" onPress={() => moverFecha(-1)} />
+            <BotonIcono icono="siguiente" etiqueta="Día siguiente" onPress={() => moverFecha(1)} />
             <Boton titulo="Hoy" variante="secundario" compacto onPress={() => setFecha(hoy())} />
           </Fila>
         </View>

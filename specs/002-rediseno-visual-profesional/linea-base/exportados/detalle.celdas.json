@@ -1,0 +1,49 @@
+[
+ [
+  "Detalle de registros"
+ ],
+ [
+  "Año: 2026"
+ ],
+ [
+  "Periodo: Marzo 2026"
+ ],
+ [
+  "Tipo: Todos"
+ ],
+ [
+  "Reposición: Todos"
+ ],
+ [
+  "Generado: 27/11/2026 14:03"
+ ],
+ [],
+ [
+  "Fecha",
+  "Monto",
+  "Tipo",
+  "Descripción",
+  "Reposición"
+ ],
+ [
+  "05/03/2026",
+  123.45,
+  "necesarios",
+  "Mercado <centro>",
+  "No"
+ ],
+ [
+  "06/03/2026",
+  999.99,
+  "otros",
+  "",
+  "No"
+ ],
+ [
+  "07/03/2026",
+  10,
+  "otros",
+  "",
+  "Sí"
+ ]
+]

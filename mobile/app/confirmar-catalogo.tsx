@@ -7,7 +7,7 @@ import { Boton, Pantalla, Seccion } from "../src/ui/controles";
 import { FilaTabla } from "../src/ui/Tabla";
 import { Tarjeta } from "../src/ui/Tarjeta";
 import { Texto } from "../src/ui/Texto";
-import { espacio } from "../src/ui/tema";
+import { espacio, radio } from "../src/ui/tema";
 
 export default function ConfirmarCatalogo() {
   const { datos, confirmarCatalogo } = useDatos();
@@ -31,7 +31,7 @@ export default function ConfirmarCatalogo() {
             <FilaTabla key={t.id} ultima={i === tipos.length - 1}>
               <View style={[estilos.punto, { backgroundColor: t.color }]} />
               <View style={estilos.flex}>
-                <Texto style={estilos.nombre}>{t.nombre}</Texto>
+                <Texto peso="medio">{t.nombre}</Texto>
                 {t.descripcion ? <Texto nivel="secundario">{t.descripcion}</Texto> : null}
                 <ItemsDelTipo nombres={itemsDeTipo(datos.items, t.id).map((i) => i.nombre)} />
               </View>
@@ -55,6 +55,5 @@ const ItemsDelTipo = ({ nombres }: { nombres: string[] }) =>
 const estilos = StyleSheet.create({
   items: { fontStyle: "italic" },
   flex: { flex: 1 },
-  nombre: { fontWeight: "600" },
-  punto: { width: espacio.m, height: espacio.m, borderRadius: espacio.m / 2 },
+  punto: { width: espacio[3], height: espacio[3], borderRadius: radio.completo, alignSelf: "flex-start", marginTop: espacio[2] },
 });

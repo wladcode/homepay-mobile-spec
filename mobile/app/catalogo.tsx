@@ -4,18 +4,38 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { useDatos } from "../src/datos/contexto";
 import { PALETA_COLORES, type TipoGasto } from "../src/datos/modelo";
-import { ordenarTipos } from "../src/logica/calculos";
+import { itemsDeTipo, ordenarTipos } from "../src/logica/calculos";
 import { validarEliminarTipo, validarTipo } from "../src/logica/validaciones";
-import { Boton, BotonIcono, Campo, Etiqueta, Pantalla, Seccion } from "../src/ui/controles";
+import { Boton, Campo, Etiqueta, Pantalla, Seccion, useEscalaPresionado } from "../src/ui/controles";
 import { mostrarDialogo } from "../src/ui/dialogo";
+import { Icono } from "../src/ui/Icono";
+import { MenuOpciones } from "../src/ui/MenuOpciones";
 import { FilaTabla } from "../src/ui/Tabla";
 import { Tarjeta } from "../src/ui/Tarjeta";
 import { Texto } from "../src/ui/Texto";
-import { colores, espacio, radio, tactil, textoSobre, tono } from "../src/ui/tema";
+import { colores, espacio, radio, tactil, textoSobre } from "../src/ui/tema";
 
 type Formulario = { id?: string; nombre: string; color: string; descripcion: string };
 
-const formularioVacio = (): Formulario => ({ nombre: "", color: PALETA_COLORES[0] ?? colores.primario, descripcion: "" });
+const formularioVacio = (): Formulario => ({ nombre: "", color: PALETA_COLORES[0] ?? colores.tinta, descripcion: "" });
+
+const textoItems = (n: number) => (n === 1 ? "1 ítem" : `${n} ítems`);
+
+/** Muestra de color tocable con la marca en el color de mayor contraste (FR-009). */
+const MuestraColor = ({ color, activo, onPress }: { color: string; activo: boolean; onPress: () => void }) => {
+  const escala = useEscalaPresionado();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Color ${color}`}
+      accessibilityState={{ selected: activo }}
+      style={({ pressed }) => [estilos.color, { backgroundColor: color }, activo && estilos.colorActivo, escala(pressed)]}
+    >
+      {activo ? <Icono nombre="marca" color={textoSobre(color)} /> : null}
+    </Pressable>
+  );
+};
 
 export default function PantallaCatalogo() {
   const { datos, crearTipo, editarTipo, moverTipo, eliminarTipo } = useDatos();
@@ -23,6 +43,8 @@ export default function PantallaCatalogo() {
   const [error, setError] = useState<string | undefined>();
   const tipos = ordenarTipos(datos.tipos);
   const editando = form?.id ? datos.tipos.find((t) => t.id === form.id) : undefined;
+  // Un color propio que no está en la paleta se muestra como muestra adicional al inicio (data-model §1.2).
+  const colorFuera = editando && !PALETA_COLORES.some((c) => c.toUpperCase() === editando.color.toUpperCase()) ? editando.color : null;
 
   const abrir = (f: Formulario) => {
     setForm(f);
@@ -49,8 +71,7 @@ export default function PantallaCatalogo() {
       return;
     }
     const numItems = datos.items.filter((i) => i.tipoId === tipo.id).length;
-    const textoItems = numItems === 1 ? "1 ítem" : `${numItems} ítems`;
-    mostrarDialogo("Eliminar tipo", `¿Eliminar el tipo "${tipo.nombre}" y sus ${textoItems}?`, [
+    mostrarDialogo("Eliminar tipo", `¿Eliminar el tipo "${tipo.nombre}" y sus ${textoItems(numItems)}?`, [
       { text: "Cancelar", style: "cancel" },
       { text: "Eliminar", style: "destructive", onPress: () => eliminarTipo(tipo.id) },
     ]);
@@ -60,7 +81,7 @@ export default function PantallaCatalogo() {
     <Pantalla>
       {form ? (
         <Seccion titulo={form.id ? "Editar tipo" : "Nuevo tipo"}>
-          <Tarjeta style={{ gap: espacio.l }}>
+          <Tarjeta style={estilos.formulario}>
             <Campo
               etiqueta="Nombre"
               value={form.nombre}
@@ -70,20 +91,12 @@ export default function PantallaCatalogo() {
               error={error}
               ayuda={editando?.predeterminado ? "El nombre de los tipos predeterminados no se puede cambiar" : undefined}
             />
-            <View style={{ gap: espacio.xs }}>
+            <View style={estilos.grupo}>
               <Etiqueta>Color</Etiqueta>
               <View style={estilos.colores}>
+                {colorFuera ? <MuestraColor color={colorFuera} activo={form.color === colorFuera} onPress={() => setForm({ ...form, color: colorFuera })} /> : null}
                 {PALETA_COLORES.map((c) => (
-                  <Pressable
-                    key={c}
-                    onPress={() => setForm({ ...form, color: c })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Color ${c}`}
-                    accessibilityState={{ selected: form.color === c }}
-                    style={({ pressed }) => [estilos.color, { backgroundColor: c }, form.color === c && estilos.colorActivo, pressed && estilos.presionado]}
-                  >
-                    {form.color === c ? <Texto style={{ color: textoSobre(c), fontWeight: "700" }}>✓</Texto> : null}
-                  </Pressable>
+                  <MuestraColor key={c} color={c} activo={form.color.toUpperCase() === c.toUpperCase()} onPress={() => setForm({ ...form, color: c })} />
                 ))}
               </View>
             </View>
@@ -93,49 +106,45 @@ export default function PantallaCatalogo() {
           <Boton titulo="Cancelar" variante="secundario" onPress={() => setForm(null)} />
         </Seccion>
       ) : (
-        <Boton titulo="Agregar tipo de gasto" onPress={() => abrir(formularioVacio())} />
+        <Boton titulo="Agregar tipo de gasto" icono="agregar" onPress={() => abrir(formularioVacio())} />
       )}
 
       <Seccion titulo="Tipos de gasto">
         <Tarjeta>
-          {tipos.map((t, i) => (
-            <View key={t.id} style={[estilos.item, i < tipos.length - 1 && estilos.separador]}>
-              <FilaTabla ultima>
+          {tipos.map((t, i) => {
+            const numItems = itemsDeTipo(datos.items, t.id).length;
+            return (
+              <FilaTabla
+                key={t.id}
+                ultima={i === tipos.length - 1}
+                accessibilityLabel={`${t.nombre}, ${textoItems(numItems)}. Abrir ítems`}
+                onPress={() => router.push({ pathname: "/items", params: { tipoId: t.id } })}
+              >
                 <View style={[estilos.punto, { backgroundColor: t.color }]} />
                 <View style={estilos.flex}>
-                  <View style={estilos.nombreFila}>
-                    <Texto style={estilos.nombre}>{t.nombre}</Texto>
-                    {t.predeterminado ? (
-                      <View style={estilos.insignia}>
-                        <Texto nivel="secundario" style={estilos.insigniaTexto}>
-                          Predeterminado
-                        </Texto>
-                      </View>
-                    ) : null}
-                  </View>
+                  <Texto peso="medio">{t.nombre}</Texto>
+                  {t.predeterminado ? (
+                    <View style={estilos.insignia}>
+                      <Texto nivel="etiqueta">Predeterminado</Texto>
+                    </View>
+                  ) : null}
                   {t.descripcion ? <Texto nivel="secundario">{t.descripcion}</Texto> : null}
                 </View>
-                <BotonIcono icono="↑" etiqueta={`Subir ${t.nombre}`} deshabilitado={i === 0} onPress={() => moverTipo(t.id, "arriba")} />
-                <BotonIcono icono="↓" etiqueta={`Bajar ${t.nombre}`} deshabilitado={i === tipos.length - 1} onPress={() => moverTipo(t.id, "abajo")} />
+                <Texto nivel="secundario" cifras>
+                  {textoItems(numItems)}
+                </Texto>
+                <MenuOpciones
+                  etiqueta={`Más opciones de ${t.nombre}`}
+                  opciones={[
+                    { titulo: "Editar", onPress: () => abrir({ id: t.id, nombre: t.nombre, color: t.color, descripcion: t.descripcion ?? "" }) },
+                    { titulo: "Subir", deshabilitado: i === 0, onPress: () => moverTipo(t.id, "arriba") },
+                    { titulo: "Bajar", deshabilitado: i === tipos.length - 1, onPress: () => moverTipo(t.id, "abajo") },
+                    { titulo: "Eliminar", destructivo: true, onPress: () => eliminar(t) },
+                  ]}
+                />
               </FilaTabla>
-              <View style={estilos.acciones}>
-                <Boton
-                  titulo={`Ítems (${datos.items.filter((x) => x.tipoId === t.id).length})`}
-                  variante="secundario"
-                  compacto
-                  accessibilityLabel={`Ítems de ${t.nombre}`}
-                  onPress={() => router.push({ pathname: "/items", params: { tipoId: t.id } })}
-                />
-                <Boton
-                  titulo="Editar"
-                  variante="secundario"
-                  compacto
-                  onPress={() => abrir({ id: t.id, nombre: t.nombre, color: t.color, descripcion: t.descripcion ?? "" })}
-                />
-                <Boton titulo="Eliminar" variante="peligro" compacto onPress={() => eliminar(t)} />
-              </View>
-            </View>
-          ))}
+            );
+          })}
         </Tarjeta>
       </Seccion>
     </Pantalla>
@@ -143,17 +152,12 @@ export default function PantallaCatalogo() {
 }
 
 const estilos = StyleSheet.create({
-  flex: { flex: 1 },
-  item: { paddingBottom: espacio.s },
-  separador: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tono(colores.texto, 0.18) },
-  nombreFila: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: espacio.s },
-  nombre: { fontWeight: "600" },
-  insignia: { backgroundColor: tono(colores.primario, 0.12), borderRadius: radio.s, paddingHorizontal: espacio.s },
-  insigniaTexto: { color: colores.primario, fontWeight: "600" },
-  punto: { width: espacio.m, height: espacio.m, borderRadius: espacio.m / 2 },
-  acciones: { flexDirection: "row", justifyContent: "flex-end", gap: espacio.s },
-  colores: { flexDirection: "row", flexWrap: "wrap", gap: espacio.s },
-  color: { width: tactil, height: tactil, borderRadius: radio.m, alignItems: "center", justifyContent: "center" },
-  colorActivo: { borderWidth: 3, borderColor: colores.texto },
-  presionado: { opacity: 0.75 },
+  flex: { flex: 1, gap: espacio[1], alignItems: "flex-start" },
+  formulario: { gap: espacio[4] },
+  grupo: { gap: espacio[2] },
+  insignia: { backgroundColor: colores.superficieHundida, borderRadius: radio.insignia, paddingHorizontal: espacio[2], paddingVertical: espacio[1] },
+  punto: { width: espacio[3], height: espacio[3], borderRadius: radio.completo, alignSelf: "flex-start", marginTop: espacio[2] },
+  colores: { flexDirection: "row", flexWrap: "wrap", gap: espacio[2] },
+  color: { width: tactil, height: tactil, borderRadius: radio.control, alignItems: "center", justifyContent: "center" },
+  colorActivo: { borderWidth: 2, borderColor: colores.tinta },
 });

@@ -8,11 +8,11 @@ import { itemsDeTipo, ordenarTipos, usoItem } from "../src/logica/calculos";
 import { textoGastos, validarEliminarItem, validarItem } from "../src/logica/validaciones";
 import { Boton, Campo, Chip, Etiqueta, FilaChips, Pantalla, Seccion } from "../src/ui/controles";
 import { mostrarDialogo } from "../src/ui/dialogo";
-import { SinDatos } from "../src/ui/SinDatos";
+import { EstadoVacio } from "../src/ui/EstadoVacio";
 import { FilaTabla } from "../src/ui/Tabla";
 import { Tarjeta } from "../src/ui/Tarjeta";
 import { Texto } from "../src/ui/Texto";
-import { colores, espacio, tono } from "../src/ui/tema";
+import { espacio } from "../src/ui/tema";
 
 type Formulario = { id?: string; nombre: string; tipoId: string };
 
@@ -71,10 +71,10 @@ export default function PantallaItems() {
       <Stack.Screen options={{ title: tipo.nombre }} />
       {form ? (
         <Seccion titulo={form.id ? "Editar ítem" : "Nuevo ítem"}>
-          <Tarjeta style={{ gap: espacio.l }}>
+          <Tarjeta style={estilos.formulario}>
             <Campo etiqueta="Nombre" value={form.nombre} onChangeText={(nombre) => setForm({ ...form, nombre })} maxLength={60} error={error} />
             {form.id ? (
-              <View style={{ gap: espacio.xs }}>
+              <View style={estilos.grupo}>
                 <Etiqueta>Categoría</Etiqueta>
                 <FilaChips>
                   {ordenarTipos(datos.tipos).map((t) => (
@@ -91,17 +91,17 @@ export default function PantallaItems() {
           <Boton titulo="Cancelar" variante="secundario" onPress={() => setForm(null)} />
         </Seccion>
       ) : (
-        <Boton titulo="Agregar ítem" onPress={() => abrir({ nombre: "", tipoId: tipo.id })} />
+        <Boton titulo="Agregar ítem" icono="agregar" onPress={() => abrir({ nombre: "", tipoId: tipo.id })} />
       )}
 
       <Seccion titulo="Ítems">
         <Tarjeta>
           {items.length === 0 ? (
-            <SinDatos texto="No hay ítems disponibles" />
+            <EstadoVacio texto="No hay ítems disponibles" icono="vacio-lista" />
           ) : (
             items.map((item, i) => (
-              <View key={item.id} style={[estilos.item, i < items.length - 1 && estilos.separador]}>
-                <FilaTabla ultima>
+              <View key={item.id}>
+                <FilaTabla ultima={i === items.length - 1}>
                   <Texto style={estilos.flex}>{item.nombre}</Texto>
                   <Boton
                     titulo="Editar"
@@ -110,7 +110,7 @@ export default function PantallaItems() {
                     accessibilityLabel={`Editar ${item.nombre}`}
                     onPress={() => abrir({ id: item.id, nombre: item.nombre, tipoId: item.tipoId })}
                   />
-                  <Boton titulo="Eliminar" variante="peligro" compacto accessibilityLabel={`Eliminar ${item.nombre}`} onPress={() => eliminar(item)} />
+                  <Boton titulo="Eliminar" variante="destructivo" compacto accessibilityLabel={`Eliminar ${item.nombre}`} onPress={() => eliminar(item)} />
                 </FilaTabla>
               </View>
             ))
@@ -123,6 +123,6 @@ export default function PantallaItems() {
 
 const estilos = StyleSheet.create({
   flex: { flex: 1 },
-  item: { paddingBottom: espacio.xs },
-  separador: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tono(colores.texto, 0.18) },
+  formulario: { gap: espacio[4] },
+  grupo: { gap: espacio[2] },
 });

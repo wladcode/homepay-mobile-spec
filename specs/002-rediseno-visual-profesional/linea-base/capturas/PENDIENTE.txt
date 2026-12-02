@@ -1,0 +1,1 @@
+Capturas de la versión azul marino (360 pt, texto 100 %): 9 pantallas, barra inferior, un diálogo, splash e ícono. Pendientes: requieren un teléfono con la versión anterior (git checkout master).

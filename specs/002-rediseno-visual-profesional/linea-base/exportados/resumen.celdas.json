@@ -1,0 +1,49 @@
+[
+ [
+  "Resumen por tipo y periodo"
+ ],
+ [
+  "Año: 2026"
+ ],
+ [
+  "Periodo: Marzo 2026"
+ ],
+ [
+  "Tipo: Todos"
+ ],
+ [
+  "Reposición: Todos"
+ ],
+ [
+  "Generado: 27/11/2026 14:03"
+ ],
+ [],
+ [
+  "Tipo",
+  "N.º gastos",
+  "Total gastos",
+  "N.º reposiciones",
+  "Monto reposiciones"
+ ],
+ [
+  "necesarios",
+  1,
+  123.45,
+  0,
+  0
+ ],
+ [
+  "otros",
+  1,
+  999.99,
+  1,
+  10
+ ],
+ [
+  "Total",
+  2,
+  1123.44,
+  1,
+  10
+ ]
+]

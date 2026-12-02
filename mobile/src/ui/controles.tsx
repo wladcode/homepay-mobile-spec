@@ -7,19 +7,37 @@ import {
   Switch,
   TextInput,
   View,
+  type PressableStateCallbackType,
+  type StyleProp,
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
-import { Texto } from "./Texto";
-import { bordeCampo, colores, escalaMaximaTexto, espacio, fondoDeshabilitado, radio, tactil, texto, textoSobre } from "./tema";
+import { Icono, type NombreIcono } from "./Icono";
+import { estiloNivel, Texto } from "./Texto";
+import { BLANCO, colores, escalaMaximaTexto, espacio, icono, medidas, movimiento, radio, tactil, textoSobre } from "./tema";
+
+// ---------- Respuesta al toque (Tabla 4, FR-024, FR-026) ----------
+
+/** Escala de presionado, salvo que el sistema pida reducir movimiento. */
+export const useEscalaPresionado = () => {
+  const reducir = useReducedMotion();
+  return (pressed: boolean): ViewStyle | null => (pressed && !reducir ? { transform: [{ scale: movimiento.escalaPresionado }] } : null);
+};
 
 // ---------- Pantalla ----------
 
-export const Pantalla = ({ children }: { children: ReactNode }) => (
-  <ScrollView style={estilos.pantalla} contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
-    {children}
-  </ScrollView>
+type PropsPantalla = { children: ReactNode; pie?: ReactNode; contenidoStyle?: StyleProp<ViewStyle> };
+
+/** Pantalla desplazable sobre `fondo` con margen lateral 20. `pie` queda anclado fuera del desplazamiento. */
+export const Pantalla = ({ children, pie, contenidoStyle }: PropsPantalla) => (
+  <View style={estilos.pantalla}>
+    <ScrollView style={estilos.pantalla} contentContainerStyle={[estilos.contenido, contenidoStyle]} keyboardShouldPersistTaps="handled">
+      {children}
+    </ScrollView>
+    {pie ? <View style={estilos.pie}>{pie}</View> : null}
+  </View>
 );
 
 // ---------- Sección ----------
@@ -38,7 +56,7 @@ export const Seccion = ({ titulo, children, accion }: { titulo: string; children
 
 // ---------- Botón ----------
 
-type VarianteBoton = "principal" | "secundario" | "peligro";
+export type VarianteBoton = "principal" | "secundario" | "destructivo" | "enlace";
 
 type PropsBoton = {
   titulo: string;
@@ -47,19 +65,38 @@ type PropsBoton = {
   deshabilitado?: boolean;
   cargando?: boolean;
   compacto?: boolean;
+  icono?: NombreIcono;
+  /** Botón destructivo con contorno `error` (solo dentro de diálogos de confirmación). */
+  contorno?: boolean;
   accessibilityLabel?: string;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 };
 
-const COLORES_BOTON: Record<VarianteBoton, { fondo: string; texto: string; borde: string }> = {
-  principal: { fondo: colores.primario, texto: colores.superficie, borde: colores.primario },
-  secundario: { fondo: colores.superficie, texto: colores.primario, borde: colores.primario },
-  peligro: { fondo: colores.superficie, texto: colores.error, borde: colores.error },
+const ASPECTO: Record<VarianteBoton, { fondo: string; texto: string; borde: string; presionado: string }> = {
+  principal: { fondo: colores.acento, texto: BLANCO, borde: colores.acento, presionado: colores.acentoOscuro },
+  secundario: { fondo: "transparent", texto: colores.tinta, borde: colores.bordeControl, presionado: colores.superficieHundida },
+  destructivo: { fondo: "transparent", texto: colores.error, borde: "transparent", presionado: colores.superficieHundida },
+  enlace: { fondo: "transparent", texto: colores.acento, borde: "transparent", presionado: colores.superficieHundida },
 };
 
-export const Boton = ({ titulo, onPress, variante = "principal", deshabilitado, cargando, compacto, accessibilityLabel, style }: PropsBoton) => {
+export const Boton = ({
+  titulo,
+  onPress,
+  variante = "principal",
+  deshabilitado,
+  cargando,
+  compacto,
+  icono: nombreIcono,
+  contorno,
+  accessibilityLabel,
+  style,
+}: PropsBoton) => {
+  const escala = useEscalaPresionado();
   const inactivo = Boolean(deshabilitado || cargando);
-  const c = inactivo ? { fondo: fondoDeshabilitado, texto: colores.textoSecundario, borde: fondoDeshabilitado } : COLORES_BOTON[variante];
+  const a = ASPECTO[variante];
+  const colorTexto = inactivo ? colores.tintaTenue : a.texto;
+  const fondo = inactivo ? colores.superficieHundida : a.fondo;
+  const borde = inactivo ? colores.superficieHundida : variante === "destructivo" && contorno ? colores.error : a.borde;
   return (
     <Pressable
       onPress={onPress}
@@ -67,93 +104,103 @@ export const Boton = ({ titulo, onPress, variante = "principal", deshabilitado, 
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: inactivo, busy: Boolean(cargando) }}
-      style={({ pressed }) => [
+      style={({ pressed }: PressableStateCallbackType) => [
         estilos.boton,
         compacto && estilos.botonCompacto,
-        { backgroundColor: c.fondo, borderColor: c.borde },
-        pressed && estilos.presionado,
+        { backgroundColor: pressed ? a.presionado : fondo, borderColor: borde },
+        escala(pressed),
         style,
       ]}
     >
-      {cargando ? <ActivityIndicator size="small" color={c.texto} /> : null}
-      <Texto style={[estilos.botonTexto, { color: c.texto }]}>{titulo}</Texto>
+      {cargando ? <ActivityIndicator size="small" color={colores.acento} /> : null}
+      {nombreIcono && !cargando ? <Icono nombre={nombreIcono} tamano={icono.boton} color={colorTexto} /> : null}
+      <Texto peso="fuerte" style={[estilos.botonTexto, { color: colorTexto }]}>
+        {titulo}
+      </Texto>
     </Pressable>
   );
 };
 
-/** Botón pequeño de icono (◀ ▶ ↑ ↓ ✕) con área tocable de 44 pt. */
-export const BotonIcono = ({ icono, onPress, deshabilitado, etiqueta }: { icono: string; onPress: () => void; deshabilitado?: boolean; etiqueta: string }) => (
-  <Pressable
-    onPress={onPress}
-    disabled={deshabilitado}
-    accessibilityRole="button"
-    accessibilityLabel={etiqueta}
-    accessibilityState={{ disabled: Boolean(deshabilitado) }}
-    style={({ pressed }) => [estilos.icono, deshabilitado && { backgroundColor: fondoDeshabilitado }, pressed && estilos.presionado]}
-  >
-    <Texto style={[estilos.iconoTexto, { color: deshabilitado ? colores.textoSecundario : colores.primario }]}>{icono}</Texto>
-  </Pressable>
-);
+type PropsBotonIcono = { icono: NombreIcono; onPress: () => void; deshabilitado?: boolean; etiqueta: string; color?: string };
 
-// ---------- Chip ----------
-
-type PropsChip = { titulo: string; activo: boolean; onPress: () => void; color?: string };
-
-export const Chip = ({ titulo, activo, onPress, color }: PropsChip) => {
-  const fondoActivo = color ?? colores.acento;
+/** Botón de ícono con área de 48 × 48 y nombre accesible obligatorio (FR-015, FR-025). */
+export const BotonIcono = ({ icono: nombre, onPress, deshabilitado, etiqueta, color = colores.tinta }: PropsBotonIcono) => {
+  const escala = useEscalaPresionado();
   return (
     <Pressable
       onPress={onPress}
+      disabled={deshabilitado}
       accessibilityRole="button"
-      accessibilityState={{ selected: activo }}
-      hitSlop={espacio.xs}
-      style={({ pressed }) => [
-        estilos.chip,
-        activo ? { backgroundColor: fondoActivo, borderColor: fondoActivo } : null,
-        pressed && estilos.presionado,
-      ]}
+      accessibilityLabel={etiqueta}
+      accessibilityState={{ disabled: Boolean(deshabilitado) }}
+      style={({ pressed }) => [estilos.icono, (pressed || deshabilitado) && { backgroundColor: colores.superficieHundida }, escala(pressed)]}
+    >
+      <Icono nombre={nombre} color={deshabilitado ? colores.tintaTenue : color} />
+    </Pressable>
+  );
+};
+
+// ---------- Chip ----------
+
+type PropsChip = { titulo: string; activo: boolean; onPress: () => void; color?: string; deshabilitado?: boolean };
+
+export const Chip = ({ titulo, activo, onPress, color, deshabilitado }: PropsChip) => {
+  const escala = useEscalaPresionado();
+  const fondoActivo = color ?? colores.tinta;
+  const colorTexto = deshabilitado ? colores.tintaTenue : activo ? (color ? textoSobre(color) : colores.fondo) : colores.tinta;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={deshabilitado}
+      accessibilityRole="button"
+      accessibilityState={{ selected: activo, disabled: Boolean(deshabilitado) }}
+      hitSlop={{ top: espacio[1], bottom: espacio[1] }}
+      style={({ pressed }) => [estilos.chip, activo && !deshabilitado && { backgroundColor: fondoActivo }, escala(pressed)]}
     >
       {color && !activo ? <View style={[estilos.punto, { backgroundColor: color }]} /> : null}
-      <Texto style={{ color: activo ? textoSobre(fondoActivo) : colores.texto }}>{titulo}</Texto>
+      <Texto style={{ color: colorTexto }}>{titulo}</Texto>
     </Pressable>
   );
 };
 
 export const FilaChips = ({ children }: { children: ReactNode }) => <View style={estilos.filaChips}>{children}</View>;
 
-// ---------- Campo ----------
+// ---------- Campo (FR-032) ----------
 
-type PropsCampo = TextInputProps & { etiqueta: string; error?: string; ayuda?: string };
+type PropsCampo = TextInputProps & { etiqueta: string; error?: string; ayuda?: string; icono?: NombreIcono };
 
-export const Campo = ({ etiqueta, error, ayuda, style, editable = true, ...props }: PropsCampo) => (
+export const Campo = ({ etiqueta, error, ayuda, style, editable = true, icono: nombreIcono, ...props }: PropsCampo) => (
   <View style={estilos.campo}>
-    <Texto nivel="secundario" style={estilos.etiqueta}>
+    <Texto nivel="secundario" peso="medio">
       {etiqueta}
     </Texto>
-    <TextInput
-      accessibilityLabel={etiqueta}
-      placeholderTextColor={colores.textoSecundario}
-      maxFontSizeMultiplier={escalaMaximaTexto}
-      editable={editable}
-      style={[estilos.input, !editable && estilos.inputBloqueado, error ? estilos.inputError : null, style]}
-      {...props}
-    />
+    <View style={[estilos.caja, !editable && estilos.cajaBloqueada, error ? estilos.cajaError : null]}>
+      {nombreIcono ? <Icono nombre={nombreIcono} tamano={icono.boton} /> : null}
+      <TextInput
+        accessibilityLabel={etiqueta}
+        placeholderTextColor={colores.tintaSecundaria}
+        maxFontSizeMultiplier={escalaMaximaTexto}
+        editable={editable}
+        style={[estilos.input, estiloNivel("cuerpo"), { lineHeight: undefined, color: editable ? colores.tinta : colores.tintaTenue }, style]}
+        {...props}
+      />
+    </View>
     {ayuda ? <Texto nivel="secundario">{ayuda}</Texto> : null}
     {error ? <MensajeError texto={error} /> : null}
   </View>
 );
 
 export const MensajeError = ({ texto: mensaje }: { texto: string }) => (
-  <Texto nivel="secundario" style={estilos.error} accessibilityLiveRegion="polite">
-    {mensaje}
-  </Texto>
+  <View style={estilos.error} accessible accessibilityLabel={mensaje} accessibilityLiveRegion="polite">
+    <Icono nombre="error" tamano={icono.boton} color={colores.error} />
+    <Texto nivel="secundario" style={[estilos.flex, { color: colores.error }]}>
+      {mensaje}
+    </Texto>
+  </View>
 );
 
-export const Etiqueta = ({ children }: { children: string }) => (
-  <Texto nivel="secundario" style={estilos.etiqueta}>
-    {children}
-  </Texto>
-);
+/** Rótulo de grupo ("TIPO", "REPOSICIÓN", "PERIODO") en `etiqueta`. */
+export const Etiqueta = ({ children }: { children: string }) => <Texto nivel="etiqueta">{children}</Texto>;
 
 export const Interruptor = ({ etiqueta, valor, onCambio }: { etiqueta: string; valor: boolean; onCambio: (v: boolean) => void }) => (
   <View style={estilos.interruptor}>
@@ -162,65 +209,69 @@ export const Interruptor = ({ etiqueta, valor, onCambio }: { etiqueta: string; v
       value={valor}
       onValueChange={onCambio}
       accessibilityLabel={etiqueta}
-      trackColor={{ true: colores.acento, false: bordeCampo }}
+      trackColor={{ true: colores.acento, false: colores.bordeControl }}
       thumbColor={colores.superficie}
     />
   </View>
 );
 
-export const Fila = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => <View style={[estilos.fila, style]}>{children}</View>;
+export const Fila = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[estilos.fila, style]}>{children}</View>;
 
-export const estilos = StyleSheet.create({
+const estilos = StyleSheet.create({
   flex: { flex: 1 },
   pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.l, paddingBottom: espacio.xxl, gap: espacio.m },
-  seccion: { marginTop: espacio.xl, gap: espacio.s },
-  seccionCabecera: { flexDirection: "row", alignItems: "center", gap: espacio.s },
+  contenido: { paddingHorizontal: medidas.margenPantalla, paddingTop: espacio[5], paddingBottom: espacio[7], gap: espacio[4] },
+  pie: {
+    paddingHorizontal: medidas.margenPantalla,
+    paddingVertical: espacio[3],
+    backgroundColor: colores.fondo,
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
+  },
+  seccion: { marginTop: medidas.entreSecciones - espacio[4], gap: medidas.tituloAContenido },
+  seccionCabecera: { flexDirection: "row", alignItems: "center", gap: espacio[2] },
   boton: {
     minHeight: tactil,
-    paddingHorizontal: espacio.l,
-    borderRadius: radio.s,
+    paddingHorizontal: espacio[5],
+    borderRadius: radio.control,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: espacio.s,
+    gap: espacio[2],
   },
-  botonCompacto: { paddingHorizontal: espacio.m },
-  botonTexto: { fontWeight: "600", textAlign: "center" },
-  presionado: { opacity: 0.75 },
-  icono: { minWidth: tactil, minHeight: tactil, borderRadius: radio.s, alignItems: "center", justifyContent: "center" },
-  iconoTexto: { fontSize: texto.tituloSeccion.tamano, fontWeight: "600" },
+  botonCompacto: { paddingHorizontal: espacio[3] },
+  botonTexto: { textAlign: "center", flexShrink: 1 },
+  icono: { width: tactil, height: tactil, borderRadius: radio.control, alignItems: "center", justifyContent: "center" },
   chip: {
-    minHeight: tactil - espacio.s,
-    paddingHorizontal: espacio.m,
-    paddingVertical: espacio.xs,
-    borderRadius: radio.m,
-    borderWidth: 1,
-    borderColor: bordeCampo,
-    backgroundColor: colores.superficie,
+    minHeight: tactil - espacio[2],
+    paddingHorizontal: espacio[4],
+    paddingVertical: espacio[1],
+    borderRadius: radio.completo,
+    backgroundColor: colores.superficieHundida,
     flexDirection: "row",
     alignItems: "center",
-    gap: espacio.s,
+    gap: espacio[2],
     maxWidth: "100%",
   },
-  punto: { width: espacio.m, height: espacio.m, borderRadius: espacio.m / 2 },
-  filaChips: { flexDirection: "row", flexWrap: "wrap", gap: espacio.s },
-  campo: { gap: espacio.xs },
-  etiqueta: { fontWeight: "600" },
-  input: {
-    minHeight: tactil,
+  punto: { width: espacio[3], height: espacio[3], borderRadius: radio.completo },
+  filaChips: { flexDirection: "row", flexWrap: "wrap", gap: medidas.entreChips },
+  campo: { gap: espacio[2] },
+  caja: {
+    minHeight: medidas.altoCampo,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: espacio[2],
     borderWidth: 1,
-    borderColor: bordeCampo,
-    borderRadius: radio.s,
-    paddingHorizontal: espacio.m,
+    borderColor: colores.bordeControl,
+    borderRadius: radio.control,
+    paddingHorizontal: espacio[3],
     backgroundColor: colores.superficie,
-    fontSize: texto.normal.tamano,
-    color: colores.texto,
   },
-  inputBloqueado: { backgroundColor: fondoDeshabilitado, color: colores.textoSecundario },
-  inputError: { borderColor: colores.error },
-  error: { color: colores.error },
-  interruptor: { flexDirection: "row", alignItems: "center", minHeight: tactil, gap: espacio.m },
-  fila: { flexDirection: "row", alignItems: "center", gap: espacio.s, flexWrap: "wrap" },
+  cajaBloqueada: { backgroundColor: colores.superficieHundida, borderColor: colores.superficieHundida },
+  cajaError: { borderColor: colores.error },
+  input: { flex: 1, minHeight: medidas.altoCampo - 2, paddingVertical: espacio[2] },
+  error: { flexDirection: "row", alignItems: "flex-start", gap: espacio[1] },
+  interruptor: { flexDirection: "row", alignItems: "center", minHeight: tactil, gap: espacio[3] },
+  fila: { flexDirection: "row", alignItems: "center", gap: espacio[2], flexWrap: "wrap" },
 });

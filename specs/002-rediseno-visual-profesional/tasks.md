@@ -1,439 +1,172 @@
 ---
 
-description: "Task list: Rediseño visual profesional de HomePaymentControl"
+description: "Task list: Rediseño visual de HomePaymentControl — dirección \"Cuaderno cálido\""
 ---
 
-# Tasks: Rediseño visual profesional de HomePaymentControl
+# Tasks: Rediseño visual de HomePaymentControl — dirección "Cuaderno cálido"
 
-**Input**: Design documents from `/specs/002-rediseno-visual-profesional/`
+**Input**: Design documents from `/specs/002-rediseno-visual-profesional/` (spec reescrita el 2026-12-01, plan del 2026-12-02)
 
-**Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md) (D1–D21), [data-model.md](./data-model.md), [contracts/guia-visual.md](./contracts/guia-visual.md), [contracts/presentacion-exportados.md](./contracts/presentacion-exportados.md), [quickstart.md](./quickstart.md)
+**Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/guia-visual.md](./contracts/guia-visual.md), [contracts/presentacion-exportados.md](./contracts/presentacion-exportados.md), [quickstart.md](./quickstart.md)
 
-**Tests**: solo los que piden el plan y el research:
-- `tests/presentacion/tema.test.ts`;
-- `tests/presentacion/dialogo.test.ts`;
-- `tests/presentacion/recursos.test.ts`;
-- `tests/presentacion/exportar.test.ts`;
-- la referencia previa en `tests/presentacion/__referencia__/`.
+**Tests**: Sí. CLAUDE.md exige pruebas para toda función de `src/logica/`, y el plan reescribe `tests/presentacion/tema.test.ts` y `exportar.test.ts`. Las pruebas de lógica se escriben antes que la función y deben fallar primero.
 
-La suite existente `tests/logica/` NO se modifica. Jest solo recoge `tests/**/*.test.ts` (`package.json`), así que los archivos de prueba son `.ts`, aunque importen módulos `.tsx`.
+**Punto de partida**: el código de `master` (versión azul marino de esta spec, ya implementada). Ya existen `tema.ts`, `Texto`, `dialogo.tsx`/`mostrarDialogo`, `Tarjeta`, `Tabla`, `Total`, `Aviso`, `Monto`, `Barras`, `SelectorAnio`, `SinDatos` y el Excel con `xlsx-js-style`: se **reescriben**, no se crean de cero.
 
-**Organization**: por historia de usuario. US1 son las pantallas, los diálogos, el ícono y el splash (P1), US2 el PDF (P2) y US3 el Excel (P3).
-
-**Reglas globales (aplican a TODAS las tareas)**:
-- NO modificar `mobile/src/datos/*` (incluidas sus 2 llamadas a `Alert.alert`, research D16), `mobile/src/logica/*`, `mobile/tests/logica/*` ni los contratos de `specs/001-*`.
-- NO cambiar ningún texto visible, mensaje, opción, orden de elementos ni navegación (FR-001, FR-004). Los únicos elementos visibles nuevos permitidos son:
-  - la línea "HomePaymentControl" del PDF;
-  - el pie del PDF, que repite literalmente la línea `Generado: …` que ya existe;
-  - la etiqueta corta de periodo en las barras cuando hay más de 3 series, derivada del texto de la leyenda;
-  - el indicador de carga del botón al exportar;
-  - el botón "OK" de los diálogos sin botones, que es el mismo que pone hoy `Alert.alert`.
-- Colores: solo lo que exporta `src/ui/tema.ts` (`colores.*`, `tono()`, `rampaSeries()`, `textoSobre()`, `argb()`, `bordeCampo`, `colorDiferencia()`), más `tipo.color`, que es un dato. Tamaños de letra: solo `texto.<nivel>`, vía `Texto` o `nivel`. Espaciados: solo `espacio.<clave>` o `0`. Radios: solo `radio.<clave>`.
-- **Texto**: todo texto en pantalla usa `Texto` de `src/ui/Texto.tsx`, nunca `Text` de `react-native` (research D19).
-- **Diálogos**: todo diálogo de `app/` y `src/ui/` usa `mostrarDialogo` de `src/ui/dialogo.tsx`, nunca `Alert.alert` (research D16).
-- **"…"**: `numberOfLines` y `ellipsizeMode` solo se usan para el nombre del tipo en `src/ui/Barras.tsx` (research D21). Los montos nunca se acortan.
-- No crear un componente de título de pantalla: los títulos de pantalla son los de la navegación (research D6).
-- **Antes de escribir código** que use una API de Expo o React Native (`Modal`, `maxFontSizeMultiplier`, opciones de cabecera y pestañas de Expo Router, `app.json`), consultar la documentación de Expo SDK 58 (`https://docs.expo.dev/versions/v58.0.0/`) y de React Native 0.88, como pide `mobile/AGENTS.md`.
-- Todas las rutas son relativas a `mobile/` salvo las que empiezan por `specs/`.
+**Reglas para todas las tareas** (no se repiten en cada una):
+- Ningún texto visible cambia salvo la lista cerrada de FR-001. Ninguna función, opción, flujo, validación ni cálculo cambia.
+- Colores, tamaños, familias, radios y espacios salen solo de `mobile/src/ui/tema.ts` (FR-006). Nada de hex literales en `app/` ni en `src/ui/` fuera de `tema.ts`.
+- Todo texto se dibuja con `Texto` (nunca `<Text>`); diálogos con `mostrarDialogo` (nunca `Alert.alert` en `app/`).
+- Rutas relativas a la raíz del repositorio. Comandos desde `mobile/`.
 
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
-- **[Story]**: Which user story this task belongs to (US1, US2, US3)
+- **[Story]**: Which user story this task belongs to (US1–US5)
 
 ---
 
-## Phase 1: Setup (línea base)
+## Phase 1: Setup (Shared Infrastructure)
 
-**Purpose**: congelar el estado actual para comparar después y cambiar la librería de Excel.
+**Purpose**: línea base de la versión actual y archivos de fuentes/íconos.
 
-- [ ] T001 Con la versión actual en un teléfono, seguir los pasos 1 a 3 de [quickstart.md §0](./quickstart.md). Guardar todo en `specs/002-rediseno-visual-profesional/linea-base/`:
-  - el respaldo `antes.json`;
-  - los 3 reportes de marzo en PDF y Excel con el filtro "Todos" (`antes-*`);
-  - capturas de las 8 pantallas;
-  - capturas de cada diálogo listado en [quickstart.md §3b](./quickstart.md): eliminar gasto, eliminar presupuesto, eliminar tipo (sin registros, y con registros → "Eliminar todo" → "Confirmar eliminación"), reasignar, restaurar respaldo → "Respaldo restaurado", revisar catálogo, exportar sin datos y respaldo no válido;
-  - capturas del splash y del ícono en el lanzador de Android.
-- [X] T002 Desde `mobile/`, ejecutar `sha256sum src/datos/* src/logica/* tests/logica/* > ../specs/002-rediseno-visual-profesional/linea-base/huella.txt` (research D9.6)
-- [X] T003 Ejecutar `npm test`, `npm run lint` y `npx tsc --noEmit` en `mobile/` y anotar el resultado en `specs/002-rediseno-visual-profesional/linea-base/resultado.txt`. Todo debe pasar antes de seguir
-- [X] T004 Crear `tests/presentacion/ayuda-exportar.ts` con lo siguiente. Los `jest.mock` de `expo-print`, `expo-sharing`, `expo-file-system` y `../../src/datos/almacen` (con funciones vacías) **no** van aquí: van al principio de cada archivo de prueba que importe `src/exportar/*` (T005, T041, T044), porque Jest solo los adelanta de forma fiable dentro del propio archivo de prueba.
-  - `datosEjemplo()`: un juego fijo con 2 tipos y gastos de febrero y marzo del mismo año. Marzo tiene al menos 12 gastos y 1 reposición. Un tipo **sube** de febrero a marzo y el otro **baja**, para que la comparativa tenga una diferencia positiva y otra negativa. Reutiliza las funciones de `tests/logica/ayuda.ts` sin modificarlas;
-  - `reportesEjemplo()`: los 3 reportes de `src/logica/reportes.ts` con un `ahora` fijo: el resumen y el detalle de marzo, y la comparativa de febrero contra marzo, que incluye las columnas "Diferencia $" y "Diferencia %";
-  - `textoVisible(html)`: quita `<style>…</style>` y las etiquetas, decodifica `&amp; &lt; &gt; &quot;` y devuelve las líneas no vacías, sin espacios sobrantes;
-  - `celdas(libro)`: `XLSX.utils.sheet_to_json(libro.Sheets["Reporte"], { header: 1, defval: "" })`.
-
-  Ver research D9.4.
-- [X] T005 Crear el script de un solo uso `tests/presentacion/generar-referencia.test.ts`. Solo se ejecuta si `process.env.GENERAR_REFERENCIA === "1"`; si no, queda en `test.skip`. Escribe en `tests/presentacion/__referencia__/`, para los 3 reportes, `<clave>.pdf.json` con `textoVisible(htmlReporte(r))` y `<clave>.xlsx.json` con `celdas(libroReporte(r))`. Ejecutarlo con el código **actual**, antes de T006 (`GENERAR_REFERENCIA=1 npx jest tests/presentacion/generar-referencia.test.ts`). Comprobar que se crearon 6 archivos y borrar el script (research D9.2)
-- [X] T006 Reemplazar `xlsx` por `xlsx-js-style` con versión exacta en `package.json` (`npm uninstall xlsx && npm install --save-exact xlsx-js-style`). No añadir ninguna otra dependencia (research D8)
-- [X] T007 En `src/exportar/excel.ts` y `tests/presentacion/ayuda-exportar.ts`, cambiar solo `import * as XLSX from "xlsx"` por `import * as XLSX from "xlsx-js-style"`, y ejecutar `npx tsc --noEmit`. Si el paquete no trae tipos, crear `types/xlsx-js-style.d.ts` con `declare module "xlsx-js-style"`, declarando solo lo que se usa: `utils.aoa_to_sheet`, `utils.encode_cell`, `utils.book_new`, `utils.book_append_sheet`, `utils.sheet_to_json`, `write`, y los tipos `WorkBook`, `WorkSheet` y `CellObject` (con `z?` y `s?`). No añadir dependencias
+- [ ] T001 Rehacer la línea base de la versión azul marino actual en `specs/002-rediseno-visual-profesional/linea-base/`: capturas (360 pt, texto al 100 %) de las 9 pantallas, barra inferior, un diálogo de confirmación, splash e ícono en `linea-base/capturas/`; PDF y Excel de los 3 reportes ("Resumen", "Comparativa", "Detalle") con la muestra de quickstart §0.3 en `linea-base/exportados/`; y en `linea-base/huella.txt` el SHA-256 de `mobile/src/logica/reportes.ts`, `dinero.ts`, `fechas.ts` y `validaciones.ts` (reemplaza el contenido anterior). Copiar también `mobile/assets/images/splash-icon.png` a `linea-base/iconos-originales/`.
+- [X] T002 [P] Agregar las fuentes de texto en `mobile/assets/fonts/`: `Fraunces_72pt-SemiBold.ttf`, `Inter_18pt-Regular.ttf`, `Inter_18pt-Medium.ttf`, `Inter_18pt-SemiBold.ttf` (TTF estáticos de las distribuciones oficiales, licencia SIL OFL 1.1) con `OFL-Fraunces.txt` y `OFL-Inter.txt`. Fraunces 400 NO se incluye (plan, Complexity Tracking). Máximo 5 archivos de fuente en total contando el de íconos (FR-011).
+- [X] T003 [P] Copiar `mobile/node_modules/@expo-google-fonts/material-symbols/300Light/MaterialSymbols_300Light.ttf` a `mobile/assets/fonts/MaterialSymbolsOutlined-300.ttf` y agregar `mobile/assets/fonts/LICENSE-MaterialSymbols.txt` (Apache 2.0). No importar `@expo-google-fonts/material-symbols` desde el código (research R3).
 
 ---
 
-## Phase 2: Foundational (guía visual única)
+## Phase 2: Foundational (Blocking Prerequisites)
 
-**Purpose**: `src/ui/tema.ts` como única fuente del sistema visual. Bloquea US1, US2 y US3.
+**Purpose**: guía visual, carga de fuentes, `Texto`, `Icono` y estados comunes. Nada de las historias empieza antes.
 
-**⚠️ CRITICAL**: ninguna historia empieza hasta terminar esta fase.
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [X] T008 Escribir `tests/presentacion/tema.test.ts`, que debe fallar antes de T009–T012. Debe verificar:
-  - (a) las claves de `colores`, sin contar las de `coloresAntiguos` (si existe), son exactamente estas 9: `primario, acento, texto, textoSecundario, fondo, superficie, exito, advertencia, error`;
-  - (b) contraste ≥ 4,5:1 de `texto` y `textoSecundario` sobre `fondo` y sobre `superficie`, de `#FFFFFF` sobre `primario` y sobre `acento`, y de `exito`, `advertencia` y `error` sobre `superficie`;
-  - (c) contraste ≥ 3:1 de `textoSecundario` sobre `tono(textoSecundario, 0.15)`, que es el estado deshabilitado (research D11);
-  - (d) `Object.keys(texto).length === 5`;
-  - (e) `rampaSeries(1)` es `[colores.primario]`. Para cada n de 2 a 12, `rampaSeries(n)` devuelve n tonos de luminancia estrictamente decreciente, el último es `primario` y el primero es `tono(primario, 0.6)` (research D3);
-  - (f) **3:1 no textual** (research D20): para cada n de 2 a 12, `rampaSeries(n)[0]` tiene contraste ≥ 3:1 sobre `superficie` y sobre `fondo`, y `bordeCampo` lo tiene sobre `superficie`. Además, `bordeCampo === tono(colores.texto, 0.5)`;
-  - (g) `textoSobre(c)` da contraste ≥ 4,5:1 sobre cada `c` de `PALETA_COLORES` (`src/datos/modelo.ts`);
-  - (h) `argb("#1F3A5F") === "FF1F3A5F"`;
-  - (i) `colorDiferencia(1) === colores.error`, `colorDiferencia(-1) === colores.exito` y `colorDiferencia(0) === colores.texto` (research D18);
-  - (j) `escalaMaximaTexto === 1.3` (research D19);
-  - (k) `variablesCss()` empieza por `:root{` y contiene `--color-primario:#1F3A5F`, `--texto-secundario:9pt` y `--borde-campo:#8D8F92`.
-- [X] T009 En `src/ui/tema.ts`, definir `colores` con los valores de research D2:
-  - `primario #1F3A5F`, `acento #2F6FB2`, `texto #1B1F24`;
-  - `textoSecundario #5B6470`, `fondo #F5F6F8`, `superficie #FFFFFF`;
-  - `exito #2E7D32`, `advertencia #8A5A00`, `error #B3261E`.
+- [X] T004 Reescribir `mobile/tests/presentacion/tema.test.ts` según [contracts/guia-visual.md](./contracts/guia-visual.md): (a) `colores` tiene exactamente los 18 tokens y hex de la Tabla 1; (b) contrastes de la columna "Contraste" de la Tabla 1 (`tinta`/`fondo` ≥ 16, `tintaSecundaria`/`fondo` ≥ 4,5, `acento` con blanco ≥ 4,5, `acentoOscuro`/`acentoSuave` ≥ 4,5, `exito`/`advertencia`/`error` sobre `fondo` y sobre su `*Suave` ≥ 4,5, `bordeControl`/`fondo` ≥ 3, `exitoRelleno`/`superficieHundida` ≥ 3, `tintaTenue`/`superficieHundida` ≥ 3); (c) `rampaSeries(n)` va de claro a oscuro, termina en `tinta` y su primer tono tiene ≥ 3:1 sobre `fondo` para n = 2..12; (d) `textoSobre` da blanco para los 6 colores de la Tabla 2; (e) `Object.keys(tipografia)` tiene 7 niveles con los tamaños/interlineados de la Tabla 3; (f) `espacio` = `[0,4,8,12,16,20,24,32,48]` y `tactil === 48`; (g) ningún valor de `colores` es azul (tono HSL entre 190° y 250° con saturación > 25 %); (h) `app.json` usa `#FAF7F2` como fondo del splash y del ícono adaptativo; (i) `colorAvance`, `colorDiferencia`, `colorMonto`, `colorSaldoLibre` y `argb`. Debe fallar con el `tema.ts` actual.
+- [X] T005 Reescribir `mobile/src/ui/tema.ts` según [contracts/guia-visual.md](./contracts/guia-visual.md) §1–§4 y §8: `colores` (18 tokens), `BLANCO`, `mezclar`, `rampaSeries` (`mezclar(tinta, fondo, 0.55 → 1.0)`), `filaAlterna = fondo`, `velo` (tinta al 40 %), `sombra`, `contraste`, `textoSobre`, `argb`, `colorMonto`, `colorDiferencia`, `colorSaldoLibre`, `colorAvance`, `tipografia` (7 niveles con `familia`, `pesoRespaldo`, `tamano`, `interlineado`, `tamanoPdf`, `mayusculas`), `escalaMaximaTexto = 1.3`, `espacio`, `medidas`, `radio`, `tactil = 48`, `icono`, `movimiento` y `variablesCss()` (incluye `--familia-serif` y `--familia-sans`). Eliminar `primario`, `texto`, `textoSecundario`, `tono`, `borde`, `bordeCampo`, `fondoDeshabilitado`, `fondoDialogo` y el tipo `NivelTexto` viejo. T004 pasa. (Los errores de tipo en el resto del código se resuelven en las tareas siguientes.)
+- [X] T006 Cargar fuentes en `mobile/app/_layout.tsx`: `SplashScreen.preventAutoHideAsync()` (de `expo-splash-screen`) a nivel de módulo; `useFonts` de `expo-font` con `Fraunces-SemiBold`, `Inter-Regular`, `Inter-Medium`, `Inter-SemiBold` y `MaterialSymbols` desde `mobile/assets/fonts/`; ocultar el splash cuando cargan **o fallan**; si fallan, seguir con la fuente del sistema (nunca pantalla en blanco). Exponer el estado "fuentes listas" en un módulo pequeño `mobile/src/ui/fuentes.ts` (`marcarFuentes(ok)`, `fuentesListas()`) que leen `Texto` e `Icono`. Cambiar el `ActivityIndicator` de carga a `colores.acento` y `StatusBar style="dark"`.
+- [X] T007 Reescribir `mobile/src/ui/Texto.tsx` con los 7 niveles (`cifraProtagonista`, `tituloPantalla`, `total`, `tituloSeccion`, `cuerpo`, `secundario`, `etiqueta`; por defecto `cuerpo`): con fuentes listas usa `fontFamily` del nivel y no `fontWeight`; sin ellas usa `pesoRespaldo`; `lineHeight` del nivel; color por defecto `tinta` (`tintaSecundaria` en `secundario` y `etiqueta`); `etiqueta` en mayúsculas con `letterSpacing: 0.6` salvo prop `sinMayusculas`; `total` y `cifraProtagonista` con `fontVariant: ["tabular-nums"]`; prop `cifras` para usar Inter 500 tabular en montos de filas; títulos con `textBreakStrategy="balanced"` (Android) y `lineBreakStrategyIOS="push-out"`; mantiene `maxFontSizeMultiplier={escalaMaximaTexto}`.
+- [X] T008 [P] Crear `mobile/src/ui/Icono.tsx`: prop `nombre` con la unión cerrada de [contracts/guia-visual.md](./contracts/guia-visual.md) §7 (`dia`, `presupuesto`, `dashboard`, `reportes`, `ajustes`, `anterior`, `siguiente`, `mas`, `abrir`, `cerrar-panel`, `cerrar`, `filtro`, `buscar`, `agregar`, `marca`, `info`, `advertencia`, `error`, `ok`, `vacio-dia`, `vacio-grafico`, `vacio-lista`); mapa `nombre → código` tomado de `node_modules/@expo-google-fonts/material-symbols/symbols.json` (nombres Material entre paréntesis en el contrato); dibuja el glifo con `fontFamily: "MaterialSymbols"`, `allowFontScaling={false}`, tamaño `icono.normal` (24) por defecto y color `tintaSecundaria` por defecto; decorativo (`accessibilityElementsHidden`, `importantForAccessibility="no"`). Si las fuentes no cargaron, ocupa el mismo espacio vacío.
+- [X] T009 Reescribir `mobile/src/ui/controles.tsx` con la Tabla 4 (contrato §5) y `Pressable` con estilo según `pressed`: escala `movimiento.escalaPresionado` (0,97) salvo `useReducedMotion()` de `react-native-reanimated`, y fondo un paso más oscuro (`acentoOscuro` en principal, `superficieHundida` en el resto). `Boton` con `variante: "principal" | "secundario" | "destructivo" | "enlace"`, `cargando` (indicador `acento` junto al texto, texto sin cambios), `deshabilitado` (`superficieHundida` + `tintaTenue` + `disabled`), `icono?` (20 pt), radio 12, altura ≥ 48. `BotonIcono` recibe `icono: NombreIcono` y `etiqueta` obligatoria, área 48 × 48, deshabilitado en `tintaTenue`. `Chip` en reposo `superficieHundida`/`tinta`, seleccionado `tinta`/`fondo` o color de categoría con `textoSobre`, radio completo, `hitSlop` hasta 48. `Campo`: fondo `superficie`, borde `bordeControl`, radio 12, alto 48, etiqueta encima en `secundario` 500, error debajo en `error` con `Icono error`, `placeholderTextColor = colores.tintaSecundaria` (FR-032; nunca `tintaTenue`, que no llega a 4,5:1). `Pantalla` con margen lateral 20 sobre `fondo`; `Seccion` con título `tituloSeccion` (`accessibilityRole="header"`), 32 entre secciones y 12 al contenido; `Etiqueta` en nivel `etiqueta`; `FilaChips` con separación 8. Mantener las firmas usadas por las pantallas salvo `BotonIcono.icono` y la variante `peligro`→`destructivo` si existiera.
+- [X] T010 Regenerar la tarjeta de referencia como `specs/002-rediseno-visual-profesional/linea-base/tarjeta-referencia.html` (reemplaza `tarjeta-paleta.html`): los 18 colores de la Tabla 1 con hex, los tonos derivados (rampa de 2 a 12, fila alterna), la paleta de categorías (Tabla 2), una muestra de los 7 niveles de texto en Fraunces/Inter y los íconos de [contracts/guia-visual.md](./contracts/guia-visual.md) §7.
 
-  Definir también estas funciones, según [contracts/guia-visual.md](./contracts/guia-visual.md):
-  - `tono(color, intensidad)`: mezcla lineal en RGB del color con blanco, redondeando cada canal. `intensidad` va de 0 a 1 y es la proporción del color;
-  - `rampaSeries(n)`: n tonos de `primario`, con intensidad repartida por igual de **0,6** (la serie más antigua, la más clara) a **1,0** (la más reciente). Con `n=1` devuelve `[primario]`;
-  - `textoSobre(color)`: devuelve `#FFFFFF` o `colores.texto`, el que tenga mayor contraste según la luminancia relativa WCAG;
-  - `argb(color)`: convierte `"#RRGGBB"` en `"FFRRGGBB"`.
-- [X] T010 En `src/ui/tema.ts`, definir los tokens restantes:
-  - `texto`, con los 5 niveles de research D4:
-    - `tituloPantalla {tamano 22, peso "700", tamanoPdf 16}`;
-    - `tituloSeccion {17, "600", 12}`;
-    - `total {20, "700", 11}`;
-    - `normal {15, "400", 10}`;
-    - `secundario {13, "400", 9}`.
-  - `espacio = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 }`;
-  - `radio = { s: 6, m: 10 }`;
-  - `tactil = 44`;
-  - `escalaMaximaTexto = 1.3`;
-  - `bordeCampo = tono(colores.texto, 0.5)`;
-  - `colorDiferencia(d)`: `d > 0` → `colores.error`, `d < 0` → `colores.exito`, `0` → `colores.texto`.
-- [X] T011 En `src/ui/tema.ts`, implementar `variablesCss()`, que devuelve `:root{…}` con:
-  - `--color-<token>` (9);
-  - `--color-<token>-suave` = `tono(token, 0.12)`;
-  - `--borde` = `tono(texto, 0.18)`;
-  - `--borde-campo` = `bordeCampo`;
-  - `--fila-alterna` = `tono(primario, 0.04)`;
-  - `--texto-<nivel>` en `pt` (de `tamanoPdf`);
-  - `--peso-<nivel>`;
-  - `--espacio-<clave>` en `px`.
-- [X] T012 En `src/ui/tema.ts`, añadir el objeto temporal `coloresAntiguos` con la marca `/** @deprecated se elimina en T055 */`, para que la app siga compilando durante la migración. Mapea:
-  - `tarjeta` → `superficie`;
-  - `textoSuave` → `textoSecundario`;
-  - `peligro` → `error`;
-  - `primarioSuave`, `peligroSuave` y `advertenciaSuave` → `tono(…, 0.12)`;
-  - `borde` → `tono(texto, 0.18)`;
-  - `deshabilitado` → `tono(textoSecundario, 0.15)`.
-
-  Reexportar `colores` como la unión `{ ...colores, ...coloresAntiguos }` solo hasta T055, para que los usos existentes sigan compilando. La prueba (a) de T008 excluye estas claves.
-- [X] T013 Ejecutar `npm test` en `mobile/`: `tests/presentacion/tema.test.ts` y toda `tests/logica/` deben pasar. Después, crear la **tarjeta de referencia de la paleta** que usa SC-002 (Principio IV). El script de un solo uso `tests/presentacion/generar-tarjeta.test.ts` se ejecuta solo si `process.env.GENERAR_TARJETA === "1"`; si no, queda en `test.skip`. Escribe `../specs/002-rediseno-visual-profesional/linea-base/tarjeta-paleta.html`, una página HTML autónoma sin recursos externos, con un `<style>` que empieza con `variablesCss()`. Contiene:
-  - un recuadro de muestra por cada uno de los 9 colores base, con su nombre y su hex;
-  - un recuadro por cada tono derivado que se usa: `tono(…, 0.12)` de los 9 colores, `tono(texto, 0.18)`, `bordeCampo`, `tono(textoSecundario, 0.15)`, `tono(primario, 0.04)`, `tono(primario, 0.14)` (ícono) y `rampaSeries(12)`;
-  - una línea de muestra por cada uno de los 5 niveles de `texto`, a su tamaño y peso, con el nombre del nivel.
-
-  Ejecutarlo (`GENERAR_TARJETA=1 npx jest tests/presentacion/generar-tarjeta.test.ts`), comprobar que el archivo se abre en el navegador del teléfono o se imprime bien, y borrar el script. Si `tema.ts` cambia después, se vuelve a generar.
-
-**Checkpoint**: guía visual lista. La app compila y se ve casi igual que antes, porque aún no usa los tokens nuevos.
+**Checkpoint**: tarjeta de referencia disponible (T010); `npx tsc --noEmit` solo falla en pantallas/componentes que aún usan tokens viejos; `npm test` pasa `tema.test.ts`.
 
 ---
 
-## Phase 3: User Story 1 - Pantallas con apariencia profesional y coherente (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - Identidad "Cuaderno cálido" en toda la app (Priority: P1) 🎯 MVP
 
-**Goal**: las 8 pantallas, los diálogos, el ícono y el splash comparten tipografía, paleta, espaciado, jerarquía, estados y accesibilidad mínima (FR-005 a FR-013, FR-017 a FR-022).
+**Goal**: las 9 pantallas, la barra inferior, los diálogos, el splash y el ícono comparten papel crema, tinta, un único acento terracota, Fraunces + Inter e íconos de línea; las categorías predeterminadas pasan a la paleta nueva sin tocar colores elegidos por el usuario.
 
-**Independent Test**: seguir la lista de [quickstart.md §3 y §3b](./quickstart.md) en teléfonos de 360 pt y de 430 pt de ancho, con la letra del sistema al 100% y al 130%, y comparar el contenido con las capturas de `linea-base/`.
+**Independent Test**: quickstart §2 (datos y compatibilidad) y la fila "Todas", "Barra inferior" y "Gasto / formularios" de quickstart §3, comparando con la tarjeta de referencia (SC-001 a SC-005, SC-007, SC-015, SC-016).
 
-### Componentes base (src/ui)
+### Tests for User Story 1
 
-- [X] T014 [US1] Crear `src/ui/Texto.tsx` (research D19, [contrato](./contracts/guia-visual.md) §Texto) con `export function Texto({ nivel = "normal", style, ...props }: TextProps & { nivel?: keyof typeof texto })`. Renderiza `<Text {...props} maxFontSizeMultiplier={escalaMaximaTexto} style={[{ fontSize: texto[nivel].tamano, fontWeight: texto[nivel].peso, color: colores.texto }, style]} />`. Es el **único** archivo de `app/` y `src/ui/` que importa `Text` de `react-native`
-- [X] T015 [US1] Rehacer en `src/ui/controles.tsx` los estilos de `Boton` según [contracts/guia-visual.md](./contracts/guia-visual.md), sin cambiar props ni textos. El título se renderiza con `Texto` (T014).
-  - **Variantes**:
-    - primario: fondo `primario`, texto blanco con peso 600;
-    - secundario: fondo `superficie`, borde y texto `primario`;
-    - peligro: fondo `superficie`, borde y texto `error`.
-  - **Medidas**: alto mínimo `tactil`, radio `radio.s`.
-  - **Estados** (research D11):
-    - presionado: `opacity: 0.75`;
-    - deshabilitado: fondo y borde `tono(textoSecundario, 0.15)`, texto `textoSecundario`.
-  - **Prop nueva opcional `cargando?: boolean`** (research D14): cuando es `true`, el botón queda deshabilitado y muestra un `ActivityIndicator size="small"` del color del texto del botón, a `espacio.s` a la izquierda del título, que no cambia.
+- [X] T011 [P] [US1] Crear `mobile/tests/logica/colores-fabrica.test.ts` (debe fallar primero): `actualizarColoresFabrica` cambia `necesarios #2E7D32→#4A6150`, `no-necesarios #EF6C00→#B45309`, `pago-deudas #C62828→#7C5C8A`, `servicios-basicos #1565C0→#3D5A80`, `otros #546E7A→#6B6259`, también con hex en minúsculas; no cambia un predeterminado con otro color, ni un tipo con `predeterminado: false` aunque tenga el color anterior; no cambia `modificado` ni otros campos; es idempotente. `combinar`: (a) respaldo con colores de fábrica anteriores → quedan los nuevos; (b) local de fábrica más reciente + respaldo con color elegido por el usuario en "otros" → queda el color del usuario y el resto del registro ganador; (c) local con color del usuario + respaldo de fábrica más reciente → queda el color del usuario; (d) ambos con colores del usuario → gana el más reciente (regla actual). `datosIniciales()` usa los colores nuevos. `PALETA_COLORES` es exactamente `["#4A6150","#B45309","#7C5C8A","#3D5A80","#6B6259","#2F7470"]`. `validarRespaldo` acepta un respaldo v2 con los colores nuevos y la versión sigue en 2.
 
-  Depende de T014.
-- [X] T016 [US1] En `src/ui/controles.tsx`, rehacer los demás componentes según el contrato. Todo texto pasa a `Texto`.
-  - **`Chip`**:
-    - alto mínimo `tactil`;
-    - seleccionado: fondo `acento` con texto blanco; si recibe la prop `color`, fondo `color` con texto `textoSobre(color)` (FR-017);
-    - presionado: `opacity: 0.75`;
-    - el nombre **no** se acorta: sin `numberOfLines`; un nombre largo pasa a 2 líneas (research D21);
-    - el contenedor `Chips` usa `flexDirection: "row"`, `flexWrap: "wrap"` y `gap: espacio.s`.
-  - **`Campo`**:
-    - etiqueta con `Texto nivel="secundario"`, peso 600, color `textoSecundario`, a `espacio.xs` del campo;
-    - el `TextInput` tiene alto ≥ `tactil`, borde 1 px `bordeCampo` (≥ 3:1, research D20), radio `radio.s`, `fontSize: texto.normal.tamano` y `maxFontSizeMultiplier={escalaMaximaTexto}`; con error, borde `error`.
-  - **`TextoError`**: `Texto nivel="secundario"` color `error`.
-  - **`Seccion`**: título con `Texto nivel="tituloSeccion"`, color `primario`, `accessibilityRole="header"` (FR-019), margen superior `espacio.xl` e inferior `espacio.s`.
-  - **`PuntoColor`** y el objeto exportado `estilos`: pasar a tokens.
+### Implementation for User Story 1
 
-  Depende de T015 (mismo archivo).
-- [X] T017 [P] [US1] Escribir `tests/presentacion/dialogo.test.ts`, que debe fallar antes de T018 (research D16). Importa `mostrarDialogo` y `colaDialogos` de `../../src/ui/dialogo` y, en `beforeEach`, llama a `colaDialogos.vaciar()`. Debe verificar:
-  - (a) `mostrarDialogo("T", "M")` → `colaDialogos.actual()` es `{ titulo: "T", mensaje: "M", botones: [{ text: "OK" }] }`;
-  - (b) con dos llamadas seguidas, `actual()` es la primera; tras `elegir(0)`, es la segunda; tras otro `elegir(0)`, es `null`;
-  - (c) `elegir(i)` ejecuta una sola vez el `onPress` del botón `i`, y cuando se ejecuta, `actual()` ya no es ese diálogo;
-  - (d) si un `onPress` llama a `mostrarDialogo("Siguiente")`, después de `elegir` el `actual()` es "Siguiente";
-  - (e) `colaDialogos` **no** tiene ninguna operación para cerrar sin elegir: `Object.keys(colaDialogos)` es exactamente `["actual", "elegir", "suscribir", "vaciar"]`. Con los botones `[{ text: "Cancelar", style: "cancel", onPress: a }, { text: "Eliminar", style: "destructive", onPress: b }]`, `elegir(0)` ejecuta `a` y nunca `b` (FR-021);
-  - (f) los botones conservan el orden de la llamada;
-  - (g) `suscribir(fn)` avisa a `fn` en cada cambio y devuelve una función para cancelar la suscripción.
-- [X] T018 [US1] Crear `src/ui/dialogo.tsx` (FR-021, research D16, [contrato](./contracts/guia-visual.md) §Diálogos) con estas exportaciones:
-  - `type BotonDialogo = { text: string; style?: "default" | "cancel" | "destructive"; onPress?: () => void }`.
-  - `mostrarDialogo(titulo: string, mensaje?: string, botones?: BotonDialogo[]): void`: tiene la misma firma que `Alert.alert` y encola el diálogo. Sin `botones` (o con una lista vacía), usa `[{ text: "OK" }]`.
-  - `colaDialogos`: objeto con exactamente `actual()`, `elegir(indice)`, `suscribir(fn)` y `vaciar()`. `elegir(indice)` saca el diálogo actual y **después** ejecuta el `onPress` de ese botón. No hay forma de cerrar un diálogo sin pulsar uno de sus botones, igual que `Alert.alert` hoy (FR-021, research D16).
-  - `DialogoHost()`: se suscribe a `colaDialogos` y, si `actual()` no es `null`, renderiza un `Modal` de React Native con:
-    - props `transparent`, `animationType="fade"`, `statusBarTranslucent` y `onRequestClose={() => {}}`: el botón atrás de Android no hace nada;
-    - fondo `View` a pantalla completa, sin acción al tocarlo, de color `tono(colores.texto, 0.5)` con opacidad 0,6;
-    - una tarjeta `View` con `accessibilityViewIsModal`, fondo `superficie`, radio `radio.m`, relleno `espacio.xl`, margen horizontal `espacio.l` y ancho máximo 400;
-    - el título con `Texto nivel="tituloSeccion"` y `accessibilityRole="header"`;
-    - el mensaje, si lo hay, con `Texto nivel="normal"`, a `espacio.s` del título;
-    - los botones con `Boton`: `cancel` → `variante="secundario"`, `destructive` → `variante="peligro"` y el resto → `variante="primario"`. Con 1 o 2 botones van en fila, alineados a la derecha, con `gap: espacio.s`; con 3 o más van apilados a lo ancho. Siempre en el orden de la llamada, con `espacio.l` sobre ellos.
+- [X] T012 [US1] En `mobile/src/datos/modelo.ts`: `PALETA_COLORES` = los 6 colores de la Tabla 2 en el orden de T011; `TIPOS_PREDETERMINADOS` con los colores nuevos de [data-model.md](./data-model.md) §1.1; nueva constante exportada `COLORES_FABRICA_ANTERIORES: Readonly<Record<string, string>>` con los 5 colores anteriores por `id`. `VERSION_ESQUEMA` sigue en 2.
+- [X] T013 [US1] En `mobile/src/logica/respaldo.ts`: función pura exportada `actualizarColoresFabrica(tipos)` (data-model §1.1: "solo si `predeterminado === true`, el `id` está en la tabla y el color guardado es exactamente el anterior (comparación sin distinguir mayúsculas)"; "No cambia `modificado` ni ningún otro campo"). En `combinar`, aplicarla a `respaldo.datos.tipos` antes de `mapearTipos`, y tras `combinarEntidad("tipo", …)` aplicar la regla de color de data-model §1.1 (ganador con color de fábrica anterior o nuevo de ese `id` + perdedor con color que no es de fábrica → color del perdedor) solo para tipos predeterminados presentes en ambos lados. No cambiar `migrarDatos` ni `validarRespaldo`. T011 pasa.
+- [X] T014 [US1] En `mobile/src/datos/almacen.ts` `cargarDatos`: aplicar `actualizarColoresFabrica` a `tipos` del resultado de `migrarDatos(contenido)` (sin escribir el archivo en ese momento; se guarda en el siguiente guardado normal).
+- [X] T015 [P] [US1] Barra inferior y cabeceras de pestañas en `mobile/app/(tabs)/_layout.tsx` (FR-016, FR-029, research R12): quitar emojis; `tabBarIcon` con `Icono` (`dia`, `presupuesto`, `dashboard`, `reportes`, `ajustes`) en `acentoOscuro` sobre una píldora `acentoSuave` (radio completo, solo detrás del ícono) si `focused`, y en `tintaSecundaria` si no (FR-008b, FR-029); `tabBarLabel` con `Texto nivel="etiqueta" sinMayusculas numberOfLines={2}` en `acento` si `focused` y `tintaSecundaria` si no; `tabBarStyle` fondo `superficie` con borde superior 1 px `borde`; `headerStyle` fondo `fondo` sin sombra; `headerTitle` con `Texto nivel="tituloPantalla" accessibilityRole="header"` alineado a la izquierda; `sceneStyle` `fondo`. (El selector de año se trata en US2, T031.)
+- [X] T016 [P] [US1] Cabeceras de pantallas apiladas en `mobile/app/_layout.tsx`: `headerStyle` en `fondo` sin sombra, `headerTintColor` `tinta`, título con `fontFamily` de `tituloPantalla` (o `headerTitle` con `Texto`), `contentStyle` `fondo`; mismos títulos y `headerBackTitle: "Atrás"`.
+- [X] T017 [P] [US1] Reescribir `mobile/src/ui/dialogo.tsx` (FR-030): `Modal` transparente con `animationType="none"`, velo `velo`, caja `superficie` radio 16 con `sombra`, título `tituloSeccion`, mensaje `cuerpo`, botones con `Boton` (cancel → secundario, destructive → destructivo con contorno `error`, default → enlace o principal según el caso actual), entrada/salida `FadeIn`/`FadeOut` de Reanimated de 200 ms con `ReduceMotion.System`. Conservar cola, textos, orden, "OK" por defecto y que atrás/tocar fuera no cierran ni ejecutan. `mobile/tests/presentacion/dialogo.test.ts` sigue pasando sin cambios.
+- [X] T018 [P] [US1] Adaptar `mobile/src/ui/Tarjeta.tsx` (fondo `superficie`, borde 1 px `borde`, radio 16, relleno 16, sin sombra), `mobile/src/ui/Total.tsx` (rótulo `etiqueta`, monto en `total` Fraunces con `colorMonto`, línea superior 1 px `borde`, un solo elemento accesible "Etiqueta: $monto"), `mobile/src/ui/Monto.tsx` (cifras tabulares, alineado a la derecha, negativos en `error`) y `mobile/src/ui/Tabla.tsx` (encabezados en `etiqueta` `tintaSecundaria`, filas ≥ 56 con separador 1 px `borde` alineado con el texto, montos a la derecha; FR-022).
+- [X] T019 [P] [US1] Adaptar `mobile/src/ui/Barras.tsx`: colores de categoría tal cual, comparativas con la nueva `rampaSeries`, etiqueta corta de periodo junto al valor cuando hay más de 3 series (se mantiene), textos con `Texto`, "…" solo en nombres de categoría.
+- [X] T020 [P] [US1] Adaptar `mobile/src/ui/SelectorItem.tsx` (buscador "categoría › ítem"): campo como `Campo` de FR-032 con `Icono buscar`, filas de resultados ≥ 56 con estados de la Tabla 4; mismos mensajes y comportamiento de la spec 003.
+- [X] T021 [US1] Aplicar la guía (solo estilos, colores, `Texto` con los niveles nuevos, `Icono` en lugar de ◀ ▶ ✕ ✓ y variantes de `Boton`) sin reorganizar todavía, en `mobile/app/(tabs)/index.tsx`, `mobile/app/(tabs)/presupuesto.tsx`, `mobile/app/(tabs)/dashboard.tsx`, `mobile/app/(tabs)/reportes.tsx` y `mobile/app/(tabs)/ajustes.tsx`: reemplazar todo uso de tokens eliminados en T005 (`colores.primario`, `colores.texto`, `nivel="normal"`, etc.), `BotonIcono icono="◀"/"▶"` → `anterior`/`siguiente`, `"✕"` → `cerrar`. La app compila y funciona igual.
+- [X] T022 [US1] Igual que T021 en `mobile/app/catalogo.tsx`, `mobile/app/items.tsx`, `mobile/app/gasto.tsx` y `mobile/app/confirmar-catalogo.tsx`; en el formulario de categoría de `catalogo.tsx`, ofrecer `PALETA_COLORES` (6 colores) con la marca `Icono marca` en `textoSobre(color)` en lugar de "✓", y si el color actual de la categoría no está en la paleta, mostrarlo como muestra adicional al inicio de la fila, seleccionado, y conservarlo al guardar si no se elige otro (data-model §1.2). Mismos campos y validaciones.
+- [X] T023 [P] [US1] Splash, ícono y barra de estado (FR-039, research R10): en `mobile/app.json`, `expo-splash-screen.backgroundColor` y `android.adaptiveIcon.backgroundColor` = `#FAF7F2`; recolorear con el mismo dibujo y canal alfa `mobile/assets/images/splash-icon.png` (símbolo en `#C2410C`), `icon.png`, `android-icon-foreground.png`, `android-icon-background.png` (crema y terracota) y el relleno de `mobile/assets/expo.icon/icon.json`; `android-icon-monochrome.png` no cambia; `userInterfaceStyle: "light"` se mantiene.
 
-  Verificar en la documentación de React Native 0.88 las props de `Modal` antes de usarlas. Debe pasar T017. Depende de T014, T015 y T017.
-- [X] T019 [P] [US1] Crear `src/ui/Tarjeta.tsx` con `Tarjeta({ children })`: fondo `superficie`, borde 1 px `tono(texto, 0.18)` (decorativo, exento de 3:1), radio `radio.m`, relleno `espacio.l` y separación inferior `espacio.m`
-- [X] T020 [P] [US1] Crear `src/ui/Tabla.tsx` con dos componentes. Todo texto con `Texto`.
-  - `EncabezadoTabla({ columnas, alineaciones })`: `nivel="secundario"`, peso 600, color `textoSecundario` y línea inferior `tono(texto, 0.18)`.
-  - `FilaTabla({ celdas, alineaciones })`:
-    - `nivel="normal"`, relleno vertical `espacio.m` y divisoria `tono(texto, 0.18)`;
-    - las celdas de monto van alineadas a la derecha, con `fontVariant: ["tabular-nums"]` y en un contenedor con `flexShrink: 0`, sin acortar;
-    - las etiquetas largas pasan a varias líneas, sin `numberOfLines` (research D15, D21);
-    - una celda puede recibir un nodo, como un `Monto` con su color, en lugar de texto.
-- [X] T021 [P] [US1] Crear `src/ui/Total.tsx` con `Total({ etiqueta, centavos, color })`:
-  - la etiqueta con `Texto nivel="normal"` y peso 600;
-  - el monto con `Texto nivel="total"`, alineado a la derecha, con cifras tabulares y `flexShrink: 0`. Su color es la prop opcional `color` si se pasa; si no, `colores.primario` cuando `centavos >= 0` y `colores.error` cuando es negativo (FR-010, research D18);
-  - línea superior de 1,5 px `primario` y relleno superior `espacio.s`;
-  - es un solo elemento accesible: `accessible`, con `accessibilityLabel` igual a `` `${etiqueta}: ${formatearMonto(centavos)}` `` (FR-019).
-
-  El monto se formatea con `formatearMonto` de `src/logica/dinero.ts`, sin modificarlo.
-- [X] T022 [P] [US1] Ajustar `src/ui/Monto.tsx` y `src/ui/SinDatos.tsx` (FR-010, research D18):
-  - **`Monto({ centavos, estilo, color })`**: usa `Texto nivel="normal"` con `fontVariant: ["tabular-nums"]` y `flexShrink: 0`. El color se elige así:
-    - si se pasa la prop nueva opcional `color`, ese;
-    - si no, `colores.error` cuando `centavos < 0`;
-    - si no, `colores.texto`.
-
-    El color va antes de `estilo` en el arreglo de estilos, y `estilo` ya no debe traer `color`. El texto sale de `formatearMonto`, que ya da `-$45,00`.
-  - **`SinDatos`**: `Texto nivel="normal"`, color `textoSecundario`, centrado y relleno `espacio.xl`. El texto `TEXTO_SIN_DATOS` no cambia.
-- [X] T023 [P] [US1] Ajustar `src/ui/Aviso.tsx` (FR-013, FR-018, FR-019) sin cambiar el texto de `textoAviso`:
-  - fondo `tono(advertencia, 0.12)` o `tono(error, 0.12)`;
-  - borde izquierdo de 4 px en `advertencia` o `error`;
-  - texto con `Texto nivel="secundario"`, peso 600, en el color del estado y sin `numberOfLines`;
-  - el contenedor es un solo elemento accesible (`accessible`, `accessibilityLabel={textoAviso(aviso, tipo)}`);
-  - eliminar los hex `#E0B54A` y `#E8A1A1`.
-- [X] T024 [US1] En `src/ui/Barras.tsx` (FR-006, research D3, D12, D15 y D21):
-  - eliminar `COLORES_SERIE`; `colorSerie(i, n)` usa `rampaSeries(n)[i]`, con la serie más antigua como la más clara (intensidad 0,6). Con una sola serie se mantiene `fila.color`;
-  - si `series.length > 3`, cada línea de barra muestra antes del valor una etiqueta corta derivada de `series[i]`: completa si es numérica (`/^\d+$/`) y, si no, sus 3 primeras letras. Va con `Texto nivel="secundario"`, color `textoSecundario` y ancho fijo de 36 pt;
-  - el nombre del tipo es el **único** texto con `numberOfLines={1}` (con "…") en todo `app/` y `src/ui/`;
-  - los valores van con cifras tabulares, `flexShrink: 0` y sin acortar;
-  - en `TablaValores`, usar `EncabezadoTabla` y `FilaTabla` de `src/ui/Tabla.tsx`;
-  - todo texto con `Texto`.
-
-  Depende de T020.
-- [X] T025 [P] [US1] Ajustar `src/ui/SelectorAnio.tsx` a tokens: `Texto nivel="normal"` con peso 600, color `primario`, alto mínimo `tactil` y espaciados `espacio.*`
-
-### Pantallas (una tarea por archivo; mismo contenido y orden)
-
-En cada pantalla:
-- (1) todo `Text` pasa a `Texto` con el `nivel` adecuado; el `Text` sale del import de `react-native`;
-- (2) todo `Alert.alert(` pasa a `mostrarDialogo(`, con los mismos argumentos, textos, botones, `style` y `onPress`; el `Alert` sale del import;
-- (3) todos los `fontSize`, `padding/margin/gap` y colores literales pasan a tokens;
-- (4) contenido y orden sin cambios.
-
-- [X] T026 [US1] `app/_layout.tsx`:
-  - montar `<DialogoHost />` una sola vez, como hermano de `Stack` y **fuera** del proveedor de datos (que solo muestra su pantalla de carga hasta que cargan los datos), para que se vea sobre cualquier pantalla;
-  - fondo de pantallas `colores.fondo`;
-  - cabeceras de navegación con fondo `superficie` y tinte `primario`. El título se renderiza con `headerTitle: ({ children }) => <Texto nivel="tituloPantalla" accessibilityRole="header">{children}</Texto>`, para aplicar el tope de 130% y anunciarlo como encabezado (FR-019, D19). Si "Catálogo de tipos de gasto" no cabe a 360 pt con la letra al 130%, usar `nivel="tituloSeccion"` y anotarlo en la fila "Título de pantalla" de `specs/002-rediseno-visual-profesional/contracts/guia-visual.md`;
-  - pantalla de carga con `ActivityIndicator` color `primario` y `gap` igual a `espacio.m`;
-  - mantener `StatusBar style="dark"`.
-
-  Verificar en la documentación de Expo Router (SDK 58) la firma de `headerTitle`. Depende de T018.
-- [X] T027 [US1] `app/(tabs)/_layout.tsx`:
-  - pestaña activa en `primario`, inactiva en `textoSecundario`;
-  - fondo `superficie` y borde superior `tono(texto, 0.18)`;
-  - el título de la cabecera de cada pestaña igual que en T026 (`headerTitle` con `Texto`);
-  - la etiqueta de cada pestaña con `tabBarLabel: ({ children, color }) => <Texto nivel="secundario" style={{ color }}>{children}</Texto>`, con el mismo texto, para aplicar el tope de 130%;
-  - el selector de año sigue visible (FR-001 de 001);
-  - los íconos emoji de las pestañas no se tocan (excepción de FR-006).
-
-  Verificar las opciones en la documentación de Expo Router (SDK 58). Depende de T026.
-- [X] T028 [P] [US1] `app/(tabs)/index.tsx` (Día):
-  - contenedores con `Tarjeta`;
-  - totales por tipo con `FilaTabla`, y total del día con `Total`;
-  - lista de gastos con los montos a la derecha (`Monto`);
-  - las 2 llamadas a `Alert.alert` ("Revisa tu catálogo", "Eliminar gasto") pasan a `mostrarDialogo`.
-- [X] T029 [P] [US1] `app/gasto.tsx`: campos con `Campo` y `TextoError`, botón principal `Boton` primario, chips de tipo con `Chip` (sin acortar) y literales sustituidos por tokens
-- [X] T030 [P] [US1] `app/catalogo.tsx`:
-  - lista de tipos con `Tarjeta` y `FilaTabla`;
-  - formulario con `Campo`;
-  - chips de color con la prop `color`, que ya aplica `textoSobre`;
-  - las 5 llamadas a `Alert.alert` pasan a `mostrarDialogo`: "No se puede eliminar", "Eliminar tipo de gasto", `Eliminar «…»` con sus 3 botones, el "Confirmar eliminación" anidado y "Confirmar reasignación". El anidado se sigue abriendo desde el `onPress` de "Eliminar todo", y la cola de T018 lo muestra después de cerrar el primero.
-- [X] T031 [P] [US1] `app/confirmar-catalogo.tsx`: lista de tipos dentro de `Tarjeta` y literales sustituidos por tokens, sin añadir títulos
-- [X] T032 [P] [US1] `app/(tabs)/presupuesto.tsx`:
-  - secciones de ingresos, proyectados, ahorros e inversiones con `Seccion` y `Tarjeta`;
-  - totales con `Total`;
-  - **saldo libre**: `<Monto centavos={saldoEnVivo ?? 0} estilo={{ fontSize: texto.total.tamano, fontWeight: texto.total.peso }} color={(saldoEnVivo ?? 0) < 0 ? colores.error : colores.exito} />`, que conserva el significado actual: negativo en error, cero o positivo en éxito (excepción (b) de FR-010, research D18);
-  - proyectado frente a real con `EncabezadoTabla` y `FilaTabla`; la **diferencia** usa `Monto` sin `color` (negativa → `error` por defecto), y se quita el `colores.peligro` escrito a mano;
-  - avisos con `Aviso`;
-  - "sin presupuesto" con el estilo de `SinDatos`, sin cambiar su texto;
-  - "Eliminar presupuesto" pasa a `mostrarDialogo`.
-- [X] T033 [P] [US1] `app/(tabs)/dashboard.tsx`:
-  - gráficos con `Barras`, pasando `series` como hoy; la gama de azules y las etiquetas salen de T024;
-  - tablas con `TablaValores` y totales con `Total`;
-  - **comparativa** (research D18): el texto de la diferencia (monto y porcentaje) usa `color: colorDiferencia(f.diferencia ?? 0)` en lugar de los `colores.peligro`/`colores.exito` escritos a mano, y lo mismo para la fila de total. Así una subida va en `error` y una bajada en `exito`, como hoy;
-  - "sin presupuesto" y "sin datos" con el estilo de `SinDatos`.
-- [X] T034 [P] [US1] `app/(tabs)/reportes.tsx`:
-  - filtros con `Chips` y `Chip`;
-  - vista previa con `EncabezadoTabla`, `FilaTabla` y `Total`; en la comparativa de 2 meses, las celdas "Diferencia $" y "Diferencia %" con `colorDiferencia`;
-  - las 2 llamadas a `Alert.alert` ("Sin datos", "No se pudo exportar") pasan a `mostrarDialogo`;
-  - estado de exportación (research D14):
-    - cambiar `useState(false)` por `useState<"pdf" | "xlsx" | null>(null)`;
-    - en `exportar(formato)`, `setExportando(formato)` en lugar de `true`, y en el `finally` existente, `setExportando(null)`;
-    - los dos `Boton` llevan `deshabilitado={exportando !== null}`, y cada uno `cargando={exportando === "pdf"}` o `cargando={exportando === "xlsx"}`;
-    - la lógica de exportar, el `catch` y sus mensajes no cambian.
-- [X] T035 [P] [US1] `app/(tabs)/ajustes.tsx`:
-  - secciones con `Seccion` y `Tarjeta`, y botones `Boton` con su variante actual;
-  - las 5 llamadas a `Alert.alert` pasan a `mostrarDialogo`: "No se pudo generar el respaldo", "No se pudo leer el archivo", "Respaldo no válido", "Restaurar respaldo" y el "Respaldo restaurado" que se abre desde el `onPress` de "Restaurar".
-
-### Ícono, splash y barra de estado (FR-022, research D17)
-
-- [X] T036 [P] [US1] Escribir `tests/presentacion/recursos.test.ts`, que debe fallar antes de T037. Lee `app.json` y `assets/expo.icon/icon.json` con `fs` y comprueba que:
-  - la entrada `expo-splash-screen` de `expo.plugins` tiene `backgroundColor === colores.primario`;
-  - `expo.android.adaptiveIcon.backgroundColor === tono(colores.primario, 0.14)`, que es `#E0E3E9`;
-  - `fill["automatic-gradient"]` de `icon.json` es `"extended-srgb:"` seguido de los canales de `colores.primario` divididos entre 255, con 5 decimales, más `",1.00000"`. Para `#1F3A5F` es `0.12157,0.22745,0.37255`;
-  - `expo.userInterfaceStyle === "light"`, que fija el modo claro.
-- [X] T037 [US1] Cambiar solo estos colores:
-  - en `app.json`, el `backgroundColor` de `expo-splash-screen` a `#1F3A5F` y `android.adaptiveIcon.backgroundColor` a `#E0E3E9`;
-  - en `assets/expo.icon/icon.json`, `fill.automatic-gradient` a `extended-srgb:0.12157,0.22745,0.37255,1.00000`.
-
-  Nada más cambia en esos archivos, y `splash-icon.png` no se toca. Debe pasar T036.
-- [X] T038 [P] [US1] Recolorear **una sola vez** `assets/images/icon.png`, `assets/images/android-icon-foreground.png` y `assets/images/android-icon-background.png` con la regla de research D17:
-  - para cada píxel con alfa > 0, calcular su luminancia relativa WCAG `Y`;
-  - `t = min(1, (1 − Y) / (1 − 0.1789))`;
-  - pintar el píxel con `tono("#1F3A5F", t)`, conservando su alfa.
-
-  Usar un script de un solo uso **fuera del repositorio**, en el directorio temporal (Python + Pillow, por ejemplo), y no añadir dependencias al proyecto. Antes, copiar los originales a `specs/002-rediseno-visual-profesional/linea-base/iconos-originales/`. Comprobar que:
-  - las dimensiones y el canal alfa son idénticos a los originales;
-  - el celeste `#E6F4FE` queda cerca de `#E0E4E9` y el azul `#0274E0` cerca de `#1F3A5F`.
-
-  `android-icon-monochrome.png`, `splash-icon.png` y `favicon.png` no cambian.
-
-### Cierre de US1
-
-- [X] T039 [US1] Ejecutar las búsquedas de [quickstart.md §1](./quickstart.md) (reglas 1–3 y 5–7 del contrato) sobre `app/` y `src/ui/` y corregir lo que aparezca. Deben quedar:
-  - sin hex fuera de `tema.ts`;
-  - sin `fontSize` numérico literal (solo `texto.<nivel>.tamano`);
-  - sin `padding/margin/gap` literal distinto de 0;
-  - sin `import { … Text … } from "react-native"` fuera de `src/ui/Texto.tsx`;
-  - sin `Alert.alert`;
-  - sin `numberOfLines` ni `ellipsizeMode` fuera de `src/ui/Barras.tsx`.
-- [ ] T040 [US1] Ejecutar `npm test` y `npx tsc --noEmit`. Luego, en Android, seguir [quickstart.md §3](./quickstart.md) en Expo Go y [§3b](./quickstart.md) en una **development build** (`npx expo run:android` o `eas build --profile development`), porque el ícono y el splash no cambian en Expo Go. Hacerlo con anchos de 360 pt y 430 pt, con la letra del sistema al 100%, en "Grande" (≈130%) y al máximo, y con TalkBack. Para el punto SC-002, comparar cada pantalla y cada diálogo con `linea-base/tarjeta-paleta.html` (T013), sin herramientas técnicas. Anotar los resultados en `specs/002-rediseno-visual-profesional/linea-base/revision-us1.md`, incluida la comparación de cada diálogo con su captura de T001
-
-**Checkpoint**: US1 entregable (MVP).
+**Checkpoint**: `npx tsc --noEmit` y `npm test` pasan; toda la app se ve en la paleta nueva con las fuentes e íconos nuevos y sin cambios de disposición.
 
 ---
 
-## Phase 4: User Story 2 - Reportes PDF con la misma imagen profesional (Priority: P2)
+## Phase 4: User Story 2 - El dinero manda y los controles ceden espacio (Priority: P2)
 
-**Goal**: el PDF tiene encabezado con el nombre de la app, una tabla con jerarquía, diferencias en color y un pie con la línea "Generado: …", con variables CSS generadas desde `tema.ts` (FR-010, FR-014, FR-016).
+**Goal**: cifra protagonista en Día, Presupuesto y Dashboard; filtros plegados; tira de meses; controles segmentados; un botón relleno por pantalla; menú ⋯ en Catálogo; sin selector de año en Ajustes.
 
-**Independent Test**: exportar los 3 reportes en PDF y compararlos con `linea-base/`, según [quickstart.md §4](./quickstart.md).
+**Independent Test**: en 360 × 780 pt, quickstart §3 filas Día, Presupuesto, Dashboard, Reportes y Catálogo (SC-006, SC-012 a SC-014, SC-017 a SC-019, SC-027 a SC-029); luego repetir todas las acciones de 001 y 003 (SC-030).
 
-- [X] T041 [US2] Escribir la parte PDF de `tests/presentacion/exportar.test.ts`, que debe fallar antes de T042. Importa `tests/presentacion/ayuda-exportar.ts` y, para cada uno de los 3 reportes de `reportesEjemplo()`, comprueba que:
-  - la última línea de `textoVisible(htmlReporte(r))` empieza por `Generado:` y es exactamente igual a la línea de `r.encabezado` que empieza por `Generado:`;
-  - quitando esa última línea y la primera ("HomePaymentControl"), el resto es igual a `__referencia__/<clave>.pdf.json`;
-  - fuera del bloque `:root{…}` del HTML no aparece ningún `#[0-9a-fA-F]{3,8}`;
-  - existe `<thead`;
-  - no aparece la palabra "Página".
+### Tests for User Story 2
 
-  Solo en la comparativa (research D18): en las columnas "Diferencia $" y "Diferencia %", la celda de la fila del tipo que sube lleva `class="sube"`, la del que baja lleva `class="baja"` y una celda con 0 no lleva ninguna de las dos. En la fila Total de la comparativa, las celdas de diferencia llevan `sube` o `baja` según el signo del total. La hoja de estilos contiene las reglas `tr.total td.sube` y `tr.total td.baja`, para que el color de `tr.total td` no las tape. En el resumen y el detalle no aparece `class="sube"`, `"baja"` ni `"negativo"`.
-- [X] T042 [US2] Reescribir solo la plantilla de `htmlReporte` en `src/exportar/pdf.ts`, según research D7 y D18 y [contracts/presentacion-exportados.md](./contracts/presentacion-exportados.md). `exportarPdf` y `escapar` no cambian.
-  - **Hoja de estilos**: `<style>` empieza con `variablesCss()` y usa solo `var(--…)`.
-  - **Página**: `@page { size: A4; margin: 16mm 14mm 18mm; }`.
-  - **Encabezado**:
-    - primera línea "HomePaymentControl", en `text-transform: uppercase`, `--texto-secundario` y `--color-primario`;
-    - `h1` con `--texto-tituloPantalla`;
-    - el resto de líneas de `encabezado` en `--texto-secundario` y `--color-textoSecundario`;
-    - separador de 2 px en `--color-primario`.
-  - **Tabla**:
-    - `thead { display: table-header-group }`, con fondo `--color-primario` y texto blanco;
-    - filas alternas en `--fila-alterna`, y `tr { break-inside: avoid }`;
-    - montos a la derecha con `font-variant-numeric: tabular-nums`;
-    - `tr.total`, con la misma condición que hoy: peso 700, color `--color-primario` y borde superior de 1.5px en `--color-primario`.
-  - **Diferencias y negativos**, según el valor numérico crudo `v` de la celda (sin tocar su texto):
-    - si la columna es "Diferencia $" o "Diferencia %", `class="sube"` cuando `v > 0` y `class="baja"` cuando `v < 0`;
-    - si no, toda celda de tipo `monto` con `v < 0` lleva `class="negativo"`;
-    - CSS, después de la regla `tr.total td`: `td.sube, td.negativo, tr.total td.sube, tr.total td.negativo { color: var(--color-error) } td.baja, tr.total td.baja { color: var(--color-exito) }`. Así la fila Total conserva el color de sus diferencias (research D18).
-  - **Pie**, último elemento del `body`, sin nada después: la línea de `reporte.encabezado` que empieza por `Generado:`, copiada literalmente, en `--texto-secundario` y sin número de página.
-- [ ] T043 [US2] Ejecutar `npm test`, que debe pasar T041. Exportar en Android los 3 PDF de marzo, la comparativa de febrero contra marzo y uno de 60 gastos o más. Compararlos con `linea-base/` y anotar en `specs/002-rediseno-visual-profesional/linea-base/revision-us2.md` que:
-  - los registros, montos, totales y líneas de encabezado son los mismos;
-  - la cabecera de la tabla se repite en cada página;
-  - no hay filas cortadas;
-  - las diferencias van en rojo si suben y en verde si bajan;
-  - el pie es correcto.
+- [X] T024 [P] [US2] Crear `mobile/tests/logica/avance.test.ts` (debe fallar primero) para `avancePresupuesto(real, proyectado)` según data-model §2.1: `undefined` y `0` → `null`; 79,9 % (79.900 sobre 100.000) → `{ porcentaje: 79, estado: "bien" }`; 80 % → 80 `"atencion"`; 100 % exacto → 100 `"atencion"`; 10.001 sobre 10.000 → 100 `"superado"`; 135 % → 135 `"superado"`; 72.000 sobre 100.000 → 72 `"bien"`; y que para cualquier par coincide con los umbrales de `avisoTipo` (`superado` ⇔ `"superado"`, `ochenta` ⇔ `"atencion"`).
+- [X] T025 [P] [US2] Crear `mobile/tests/logica/resumen-filtros.test.ts` (debe fallar primero) para `resumenFiltros` según data-model §2.2: Día por defecto → `"Todos los tipos · Gastos y reposiciones"`, `hayFiltroActivo: false`; categoría "otros" + solo reposiciones → `"otros · Solo reposiciones"`, `true`; 3 categorías → `"3 tipos · …"`; solo gastos → `"… · Solo gastos"`; Reportes con periodo mes diciembre → `"Mes · Diciembre · Todos los tipos · Gastos y reposiciones"`; el periodo no cuenta como filtro activo.
 
-**Checkpoint**: US2 entregable independientemente de US3.
+### Implementation for User Story 2
+
+- [X] T026 [US2] Implementar `avancePresupuesto(real: Centavos, proyectado: Centavos | undefined): { porcentaje: number; estado: "bien" | "atencion" | "superado" } | null` en `mobile/src/logica/calculos.ts` (`Math.trunc(real * 100 / proyectado)`; `superado` si `real > proyectado`; `atencion` si `real * 100 >= proyectado * 80`). T024 pasa.
+- [X] T027 [US2] Implementar `resumenFiltros(...)` en el archivo nuevo `mobile/src/logica/filtros.ts` (no editar `reportes.ts`: su huella debe coincidir con la línea base; puede importar de él tipos y nombres de periodo) que recibe la misma forma de filtro que usan Día (categorías y reposición) y Reportes (`FiltroReporte`) más la lista de tipos, y devuelve `{ texto, hayFiltroActivo }` con los textos exactos de FR-019 (nombres de periodo y mes como ya los muestra la pantalla de Reportes). T025 pasa.
+- [X] T028 [P] [US2] Crear `mobile/src/ui/CifraProtagonista.tsx` (FR-017, FR-012): `Tarjeta` con relleno 20; rótulo en `etiqueta`; cifra en `cifraProtagonista` `tinta` con `numberOfLines={1}`, `adjustsFontSizeToFit`, `minimumFontScale={22 / 40}`; `detalle?` en `secundario`; `children` para la barra; todo como un solo elemento accesible "Rótulo: $monto".
+- [X] T029 [P] [US2] Crear `mobile/src/ui/BarraAvance.tsx`: props `avance` (resultado de `avancePresupuesto`) y `nombreMes`; pista `superficieHundida` de alto `medidas.altoBarraAvance` (6) y radio completo; relleno `colorAvance(estado)` con ancho `min(porcentaje, 100) %`; debajo `Texto nivel="secundario"` "`${porcentaje} % del presupuesto de ${nombreMes}`" (mes en minúsculas de `fechas.ts`). No se renderiza si `avance` es `null`.
+- [X] T030 [P] [US2] Crear `mobile/src/ui/Segmentado.tsx` (FR-018): props `opciones: { valor, titulo }[]`, `valor`, `onCambio`, `etiqueta`; fondo `superficieHundida` radio 12; segmento activo `tinta` con texto `fondo`; cada segmento ≥ 48 de alto; si no caben con su texto completo, `ScrollView` horizontal dentro de la fila (nunca abrevia ni corta); `accessibilityRole="tab"` con `accessibilityState.selected`.
+- [X] T031 [P] [US2] Crear `mobile/src/ui/TiraMeses.tsx` (FR-018): Ene…Dic en un `ScrollView` horizontal de una línea con `Chip`; props `seleccion: string | string[]` ("AAAA-MM"), `multiple?`, `anio`, `onCambio`, `deshabilitado?(mes)` (para meses futuros si la pantalla actual los bloquea); al montar, `scrollTo` para centrar el mes elegido (o el más reciente de los elegidos) tras `onLayout`. Mismas opciones y reglas de selección que la cuadrícula actual.
+- [X] T032 [P] [US2] Crear `mobile/src/ui/FiltrosPlegables.tsx` (FR-019): fila tocable ≥ 56 con `Icono filtro`, texto "Filtros" y el resumen en una línea (`numberOfLines={1}`, "…"), marcador visible (punto `acento`) cuando `hayFiltroActivo`, `Icono abrir`/`cerrar-panel`; plegada al montar; al abrir muestra `children` con `FadeIn`/`FadeOut` de 200 ms (`ReduceMotion.System`); `accessibilityLabel` con el resumen y `accessibilityState.expanded`.
+- [X] T033 [P] [US2] Crear `mobile/src/ui/MenuOpciones.tsx` (FR-031): `BotonIcono icono="mas"` con `etiqueta` ("Más opciones de <nombre>") que abre una hoja emergente (`Modal` transparente, `animationType="none"`, velo, `superficie` radio 16 arriba, `sombra`, `SlideInDown`/`SlideOutDown` 200 ms con `ReduceMotion.System`) con `opciones: { titulo, onPress, deshabilitado?, destructivo? }[]` como filas ≥ 56 con estados de la Tabla 4 (destructiva en `error`); atrás o tocar fuera cierra sin ejecutar; al elegir, cierra y luego ejecuta.
+- [X] T034 [US2] Selector de año (FR-016, D2): en `mobile/src/ui/SelectorAnio.tsx` mostrar "‹ 2026 ›" con `BotonIcono` `anterior`/`siguiente` (48 × 48, misma caja a ambos lados, margen derecho 20) y el año en `tituloSeccion`; mismas reglas de límites. En `mobile/app/(tabs)/_layout.tsx` poner `headerRight: () => <SelectorAnio />` solo en Día, Presupuesto, Dashboard y Reportes, y no en Ajustes.
+- [X] T035 [US2] Reorganizar Día en `mobile/app/(tabs)/index.tsx` (FR-033): navegación "‹ fecha ›" con `BotonIcono` y "Hoy" como `Boton` secundario cuando corresponde; `CifraProtagonista rotulo="Total del día"` con la línea de detalle actual (gastos y reposiciones) como `detalle`; "Resumen del día" por categoría sin repetir el total; "Registros" con `FiltrosPlegables` (resumen de `resumenFiltros`, contiene los chips actuales de categoría y reposición) encima de la lista; "Agregar gasto" como único `Boton` principal anclado al pie sobre la barra inferior (fuera del `ScrollView`, con `paddingBottom` de la lista igual a su alto para que el último registro quede por encima); "Eliminar" de cada registro como `Boton variante="destructivo"` (texto `error`, sin contorno; Tabla 4). Si el día no tiene registros, ocultar filtros y resumen (el estado vacío nuevo se pone en US3, T042).
+- [X] T036 [US2] Reorganizar Presupuesto en `mobile/app/(tabs)/presupuesto.tsx` (FR-034): `TiraMeses` en una línea en lugar de la cuadrícula; `CifraProtagonista rotulo="Total real"` con `BarraAvance` cuando `avancePresupuesto(real, proyectado)` no es `null`; aviso de mes sin presupuesto; avisos por categoría; tabla "Proyectado frente a real" o "Gasto real por tipo" sin repetir el total real; "Ingresos, ahorros e inversiones". Botones de FR-023: un solo principal ("Crear presupuesto"/"Editar presupuesto"/"Guardar presupuesto"), "Eliminar presupuesto" como enlace destructivo y "Cancelar" secundario.
+- [X] T037 [US2] Reorganizar Dashboard en `mobile/app/(tabs)/dashboard.tsx` (FR-035): `Segmentado` Día/Semana/Mes con la navegación "‹ periodo ›" (`BotonIcono`) y después `CifraProtagonista rotulo="Total del periodo"`; secciones actuales en su orden (total por tipo sin repetir el total, número de gastos y reposiciones, avisos, "Comparar meses" con `TiraMeses multiple`, vista anual); sin botón relleno.
+- [X] T038 [US2] Reorganizar Reportes en `mobile/app/(tabs)/reportes.tsx` (FR-036): `Segmentado` de tipo con títulos "Resumen", "Comparativa" y "Detalle" (los títulos completos de la vista previa y los exportados no cambian); `FiltrosPlegables` con resumen de `resumenFiltros` (incluye periodo y mes) que contiene el `Segmentado` de periodo (Día/Semana/Mes/Rango de meses/Año), la `TiraMeses` o las fechas, y los chips de categoría y reposición; vista previa visible sin desplazarse en 360 × 780 al 100 %; "Exportar PDF" principal y "Exportar Excel" secundario, ambos deshabilitados mientras se exporta y con `cargando` en el pulsado.
+- [X] T039 [US2] Catálogo en `mobile/app/catalogo.tsx` (FR-031): cada fila tocable abre sus ítems; muestra punto de color, nombre en `cuerpo` 500, insignia "Predeterminado" siempre debajo del nombre junto a la descripción (`etiqueta` sobre `superficieHundida`, `tintaSecundaria`, radio 8), "1 ítem"/"N ítems" a la derecha (con `itemsDeTipo`) y un único `MenuOpciones` con Editar, Subir (deshabilitado en la primera fila), Bajar (deshabilitado en la última) y Eliminar (destructiva, misma confirmación y bloqueos de 003). Un solo principal: "Agregar tipo de gasto" o "Guardar" con el formulario abierto.
+- [X] T040 [P] [US2] Ítems, Gasto, Confirmar catálogo y Ajustes (FR-023, FR-031, FR-037, FR-038): en `mobile/app/items.tsx` cada fila conserva Editar (secundario) y Eliminar (enlace destructivo), principal "Agregar ítem"/"Guardar"; en `mobile/app/gasto.tsx` principal "Guardar"; en `mobile/app/confirmar-catalogo.tsx` principal "Confirmar catálogo"; en `mobile/app/(tabs)/ajustes.tsx` único principal "Generar respaldo", "Restaurar respaldo" y "Abrir catálogo" secundarios, textos explicativos en `secundario` (el aviso del catálogo va en US3, T044).
+
+**Checkpoint**: US1 + US2 funcionan; todas las acciones de 001 y 003 siguen disponibles.
 
 ---
 
-## Phase 5: User Story 3 - Reportes Excel con formato profesional (Priority: P3)
+## Phase 5: User Story 3 - Estados que acompañan (Priority: P3)
 
-**Goal**: el Excel tiene título, encabezados, totales y diferencias con estilo real, anchos automáticos y autofiltro, sin cambiar ningún valor (FR-010, FR-015, FR-016).
+**Goal**: estados vacíos propios y únicos, avisos con ícono y texto, deshabilitado apagado, respuesta al toque inmediata, accesibilidad de FR-045.
 
-**Independent Test**: exportar el detalle de un mes con 12 gastos y los otros 2 reportes, y compararlos con `linea-base/` según [quickstart.md §4](./quickstart.md).
+**Independent Test**: quickstart §3 filas "Estados" y estados vacíos de Día/Dashboard, más el lector de pantalla (SC-020 a SC-026).
 
-- [X] T044 [US3] Añadir la parte Excel a `tests/presentacion/exportar.test.ts`, que debe fallar antes de T045–T046. Para cada reporte de `reportesEjemplo()`, comprueba que:
-  - `celdas(libroReporte(r))` es idéntico a `__referencia__/<clave>.xlsx.json`;
-  - en la fila de columnas, cada celda tiene `s.font.bold === true`, `s.font.color.rgb === "FFFFFFFF"` y `s.fill.fgColor.rgb === argb(colores.primario)`;
-  - la celda A1 tiene `s.font.bold === true`;
-  - la fila Total, si existe (en resumen y comparativa), tiene `s.font.bold === true` en todas sus celdas;
-  - `!autofilter` existe;
-  - `!merges` incluye `{ s: { r: 0, c: 0 }, e: { r: 0, c: columnas.length - 1 } }`.
+- [X] T041 [P] [US3] Renombrar `mobile/src/ui/SinDatos.tsx` a `mobile/src/ui/EstadoVacio.tsx` (FR-028): exporta `MENSAJE_SIN_DATOS` (sin cambios) y nuevas constantes `MENSAJE_DIA_VACIO = "Aún no registras gastos este día."`, `MENSAJE_PERIODO_VACIO = "Sin movimientos en este periodo."`, `MENSAJE_ANIO_VACIO = "Sin movimientos en este año."`; componente `EstadoVacio({ texto, icono })` con `Icono` de 48 en `tintaTenue` y la frase en `secundario`, centrado; un solo elemento accesible. Actualizar todos los imports de `SinDatos` en `app/`.
+- [X] T042 [US3] Aplicar la Tabla 5 de la spec en las pantallas: `mobile/app/(tabs)/index.tsx` (día sin registros → cifra $0,00 + `MENSAJE_DIA_VACIO` con `vacio-dia`, sin filtros ni resumen; registros sin coincidencias → `MENSAJE_SIN_DATOS` una vez con la fila "Filtros" visible y el filtro conservado); `mobile/app/(tabs)/presupuesto.tsx` (`MENSAJE_SIN_DATOS`); `mobile/app/(tabs)/dashboard.tsx` (periodo sin movimientos → `MENSAJE_PERIODO_VACIO` una sola vez en lugar de los mensajes de "Total por tipo" y "N.º de gastos y reposiciones por tipo", cifra $0,00; "Comparar meses" sin datos → `MENSAJE_SIN_DATOS`; vista anual sin datos → `MENSAJE_ANIO_VACIO`); `mobile/app/(tabs)/reportes.tsx` (vista previa → `MENSAJE_SIN_DATOS`); `mobile/app/items.tsx` ("No hay ítems disponibles", sin botón extra). Ningún mensaje vacío aparece dos veces en una pantalla. Los textos informativos de FR-028 ("Selecciona al menos dos meses para comparar.", "Sin avisos para este mes.", etc.) se mantienen en `secundario`.
+- [X] T043 [P] [US3] Reescribir `mobile/src/ui/Aviso.tsx` (FR-027, FR-044): `Aviso` con `tipo: "advertencia" | "error" | "informativo"`, fondo `advertenciaSuave`/`errorSuave`/`acentoSuave`, `Icono` `advertencia`/`error`/`info` (informativo en `acentoOscuro`), texto en el color del estado (informativo en `tinta`), radio 12, un solo elemento accesible con el texto. El aviso por categoría usa `advertencia` para "80% alcanzado en X" y `error` para "Presupuesto superado en X" y "… — sin proyectado". `Nota` (mes sin presupuesto, "Mes sin presupuesto" del Dashboard) pasa a `Aviso tipo="informativo"` con el mismo texto. Revisar usos en `presupuesto.tsx` y `dashboard.tsx`.
+- [X] T044 [US3] Ajustes en `mobile/app/(tabs)/ajustes.tsx` (FR-037): si el catálogo no está confirmado, `Aviso tipo="advertencia"` con el texto "El catálogo aún no está confirmado." y debajo `Boton variante="secundario"` "Revisar y confirmar catálogo" (reemplaza la nota gris y el botón relleno actuales); "Generar respaldo" sigue siendo el único principal.
+- [X] T045 [US3] Accesibilidad (FR-045) en `mobile/src/ui/` y `mobile/app/`: títulos de pantalla y sección con `accessibilityRole="header"`; `CifraProtagonista`, `Total` y `Aviso` como un solo elemento con etiqueta + monto ("Total del día: $45,00"); todo `BotonIcono`/`MenuOpciones` con nombre en español ("Año anterior", "Día siguiente", "Más opciones de otros", "Quitar <partida>"…); `FiltrosPlegables` anuncia resumen y abierto/plegado; `Segmentado` anuncia la opción seleccionada. Ningún texto visible cambia.
+- [X] T046 [US3] Revisión de estados y áreas táctiles en todos los componentes de `mobile/src/ui/` y pantallas de `mobile/app/`: deshabilitados (flechas de año y periodo, Subir/Bajar, exportar) en `superficieHundida` + `tintaTenue` y nunca más contrastados que lo activo; presionado con escala 0,97 + fondo (solo fondo con "reducir movimiento"); todo control con área ≥ 48 × 48 (FR-025); ninguna animación al abrir la app (FR-026).
 
-  Solo en la comparativa: en "Diferencia $" y "Diferencia %", la celda que sube tiene `s.font.color.rgb === argb(colores.error)`, la que baja `argb(colores.exito)`, y su `v` y su `z` son los de la referencia. Además, ninguna celda tiene un `z` que contenga `[Red]`.
-- [X] T045 [US3] En `libroReporte` de `src/exportar/excel.ts`, aplicar estilos `s` según [contracts/presentacion-exportados.md](./contracts/presentacion-exportados.md):
-  - **Fila 1**: negrita, Calibri 12.
-  - **Filas 2 a k**: Calibri 9, color `argb(colores.textoSecundario)`.
-  - **Fila de columnas**: negrita, texto `FFFFFFFF`, fondo `argb(colores.primario)` (`patternType: "solid"`) y borde inferior.
-  - **Datos**: Calibri 10.
-  - **Fila Total**: solo en resumen y comparativa, con la misma condición que `pdf.ts` (`fila[0] === "Total" && clave !== "detalle"`). En negrita y con borde superior `argb(colores.primario)`.
-  - **Diferencias y negativos** (research D18): en las columnas "Diferencia $" y "Diferencia %", `font.color.rgb = argb(colores.error)` si `v > 0` y `argb(colores.exito)` si `v < 0`. En cualquier otra celda de monto con `v < 0`, `argb(colores.error)`. Este color se combina con los demás estilos de la celda, como la negrita del total.
-  - **Formatos numéricos**: conservar sin cambios `celda.z` de moneda `"$"#,##0.00` y de porcentaje `0.0"%"`.
-- [X] T046 [US3] En `src/exportar/excel.ts`:
-  - sustituir los anchos fijos (`24`/`16`) por `wch = max(10, min(50, longitud del texto mostrado más largo de la columna + 2))`;
-  - añadir `!merges` de la fila 1 a lo ancho de `reporte.columnas.length`;
-  - añadir `!autofilter`, desde la fila de columnas hasta la última fila de datos;
-  - el nombre de la hoja (`"Reporte"`) no cambia y la fecha sigue como texto `DD/MM/AAAA`.
-- [ ] T047 [US3] Ejecutar `npm test`, que debe pasar T044. Abrir en Excel o Google Sheets los archivos exportados en Android, incluida la comparativa de febrero contra marzo, y compararlos con `linea-base/`. Comprobar:
-  - mismas filas y valores;
-  - los montos se pueden sumar;
-  - los estilos se ven;
-  - las diferencias van en rojo si suben y en verde si bajan;
-  - ninguna columna muestra "#####".
-
-  Anotar en `specs/002-rediseno-visual-profesional/linea-base/revision-us3.md`
-
-**Checkpoint**: las 3 historias completas.
+**Checkpoint**: US1–US3 completas; app lista para la prueba con usuarios de pantallas.
 
 ---
 
-## Phase 6: Polish & Cross-Cutting Concerns
+## Phase 6: User Story 4 - PDF con la misma identidad (Priority: P4)
 
-- [X] T048 Ejecutar `grep -rn coloresAntiguos app src` y migrar cualquier uso restante en `app/` o `src/ui/` a los nombres nuevos
-- [X] T049 Ejecutar `grep -rnE "colores\.(tarjeta|textoSuave|peligro|primarioSuave|peligroSuave|advertenciaSuave|borde|deshabilitado)" app src` y sustituir cada aparición por su equivalente nuevo de T012
-- [X] T050 Ejecutar todas las búsquedas de [quickstart.md §1](./quickstart.md) sobre `app/`, `src/ui/` y `src/exportar/` y dejarlas vacías. Confirmar también que `grep -rn "Alert" src/datos` solo muestra las 2 llamadas de `contexto.tsx`, que son la excepción documentada en research D16
-- [X] T051 Ejecutar `npm test`, `npm run lint` y `npx tsc --noEmit` en `mobile/`. Todo pasa, incluidas las pruebas de tema, diálogo, recursos y exportar, y `sha256sum -c ../specs/002-rediseno-visual-profesional/linea-base/huella.txt` responde `OK` en todos los archivos, lo que prueba que `src/datos/`, `src/logica/` y `tests/logica/` no cambiaron
-- [ ] T052 Seguir [quickstart.md §2](./quickstart.md) y anotar el resultado en `specs/002-rediseno-visual-profesional/linea-base/revision-final.md`:
-  - instalar sobre la versión anterior;
-  - restaurar `linea-base/antes.json`, que debe dar 0 nuevos y 0 actualizados, ahora con el diálogo propio;
-  - comprobar que un respaldo nuevo se restaura en la versión anterior;
-  - recorrer completo [001/quickstart.md](../001-control-gastos-hogar/quickstart.md) (SC-003).
-- [ ] T053 Seguir [quickstart.md §5](./quickstart.md): registrar un gasto debe llevar menos de 30 s (SC-007). Si es posible, hacer la prueba con 10 personas (SC-006, SC-008). Anotar en `specs/002-rediseno-visual-profesional/linea-base/revision-final.md`
-- [ ] T054 Repetir T040, T043 y T047 en un iPhone con VoiceOver, en una development build de iOS para ver el ícono y el splash, con Texto más grande en el nivel equivalente a 130% y al máximo. Anotar en `specs/002-rediseno-visual-profesional/linea-base/revision-ios.md`
-- [X] T055 En `src/ui/tema.ts`, eliminar `coloresAntiguos` y la unión temporal, de modo que `colores` vuelva a tener solo las 9 claves base (data-model: no queda ningún alias antiguo). Ejecutar de nuevo `npx tsc --noEmit` y `npm test`
+**Goal**: PDF sobre blanco con Fraunces + Inter incrustadas, encabezado con línea terracota y tablas cuidadas; mismo contenido.
+
+**Independent Test**: quickstart §4 pasos 1–3 y 5 (US4, SC-032, SC-033 para el PDF).
+
+- [X] T047 [P] [US4] Crear `mobile/scripts/fuentes-pdf.mjs` (Node, sin dependencias npm; research R4): toma `mobile/assets/fonts/Fraunces_72pt-SemiBold.ttf`, `Inter_18pt-Regular.ttf` e `Inter_18pt-SemiBold.ttf`, los recorta con `pyftsubset` (fontTools, herramienta local del desarrollador, invocada con `child_process`) a `U+0020-007E,U+00A0-00FF,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2022,U+2026,U+2039,U+203A`, y escribe `mobile/src/exportar/fuentesPdf.ts` con el comentario "Generado por scripts/fuentes-pdf.mjs; no editar" y `export const FUENTES_PDF_CSS: string` con 3 reglas `@font-face` (`font-family: "Fraunces"` peso 600; `"Inter"` pesos 400 y 600; `src: url(data:font/ttf;base64,…)`). Documentar el comando de uso al inicio del script. Ejecutarlo y versionar el archivo generado; agregar `src/exportar/fuentesPdf.ts` a los ignores de ESLint en `mobile/eslint.config.js`.
+- [X] T048 [US4] Reescribir `mobile/tests/presentacion/exportar.test.ts` (parte PDF) según [contracts/presentacion-exportados.md](./contracts/presentacion-exportados.md): el HTML contiene `@font-face`, `Fraunces` e `Inter`, ningún `http://`/`https://`, ningún hex fuera de `:root` ni del bloque `@font-face`; mismos textos que hoy (`HomePaymentControl`, `<h1>Resumen por tipo y periodo</h1>`, "Periodo: Marzo 2026", celdas, total, "Generado: …"); clases `sube`/`baja`/`negativo`; texto del usuario escapado; sin número de página. Debe fallar con el PDF actual.
+- [X] T049 [US4] Reescribir la plantilla de `mobile/src/exportar/pdf.ts` (FR-040): incluir `FUENTES_PDF_CSS` y `variablesCss()`; `body` en Inter (`--familia-sans`) `tinta` sobre blanco; `.app` "HomePaymentControl" en Fraunces 600 `tinta` con `border-bottom: 1pt solid var(--color-acento)`; `h1` Fraunces 600; `.meta` Inter 400 `tintaSecundaria`; `th` Inter 600 `tinta` sobre `superficieHundida` con `thead { display: table-header-group }`; filas alternas `--fila-alterna`; `tr { break-inside: avoid }`; `.num` con `tabular-nums` y `white-space: nowrap`; negativos/sube en `error`, baja en `exito`; `tr.total td` Fraunces 600 `--texto-total` `tinta` con `border-top: 1px solid var(--color-borde)`; pie solo con "Generado: …". El HTML visible (textos y orden) no cambia. T048 pasa.
+
+**Checkpoint**: los 3 PDF se ven con la nueva identidad, iguales con y sin conexión, y con el mismo contenido que la línea base.
+
+---
+
+## Phase 7: User Story 5 - Excel con formato cuidado (Priority: P5)
+
+**Goal**: encabezados en `tinta`, colores de montos de la paleta, total destacado; mismas celdas y valores.
+
+**Independent Test**: quickstart §4 pasos 1–2 y 4 (US5, SC-032 para el Excel).
+
+- [X] T050 [US5] Ampliar `mobile/tests/presentacion/exportar.test.ts` (parte Excel): mismas celdas y valores numéricos que hoy para la muestra; encabezados de columna en negrita con `font.color.rgb === "FFFFFFFF"` y `fill.fgColor.rgb === argb(colores.tinta)`; montos con formato `"$"#,##0.00`; negativos y aumentos con color `argb(colores.error)`, disminuciones `argb(colores.exito)`; fila Total en negrita con borde superior; ninguna referencia a fuentes personalizadas. Debe fallar en el color de encabezado con el Excel actual.
+- [X] T051 [US5] Actualizar `mobile/src/exportar/excel.ts` (FR-041): encabezados con `argb(colores.tinta)` y texto blanco; colores de montos con `colorMonto`/`colorDiferencia` vía `argb`; total en negrita con borde superior; título del bloque de encabezado en negrita; mismos anchos automáticos, autofiltro y celdas combinadas; fuente estándar (sin `font.name`). Los valores de las celdas no cambian. T050 pasa.
+
+**Checkpoint**: las 5 historias completas.
+
+---
+
+## Phase 8: Polish & Cross-Cutting Concerns
+
+- [X] T052 Búsquedas de verificación (research R13) desde `mobile/`, cada una sin resultados: `#[0-9A-Fa-f]{6}` en `app/` y `src/ui/` fuera de `tema.ts`; emojis y `◀ ▶ ↑ ↓ ← ℹ ✓ ✕` en `app/` y `src/ui/`; `colores.primario`; `<Text` fuera de `src/ui/Texto.tsx` e `Icono.tsx`; `Alert.alert` en `app/`; `SinDatos`. Corregir lo que aparezca.
+- [X] T053 Calidad: `npx expo lint`, `npx tsc --noEmit` y `npm test` sin errores desde `mobile/`; las pruebas existentes de `mobile/tests/logica/` pasan sin haberse editado; el SHA-256 de `reportes.ts`, `dinero.ts`, `fechas.ts` y `validaciones.ts` coincide exactamente con `linea-base/huella.txt`.
+- [ ] T054 Ejecutar [quickstart.md](./quickstart.md) completo (§2 a §5) en 360 pt y 430 pt, texto al 100 % y 130 %, modo avión, modo oscuro del sistema, "reducir movimiento" y lector de pantalla; ícono y splash en una compilación de desarrollo. Registrar el resultado en `specs/002-rediseno-visual-profesional/linea-base/resultado.txt` (reemplaza el anterior). La prueba con usuarios de quickstart §6 (SC-034, SC-036) se organiza aparte, con la app ya terminada, y su resultado se anota en el mismo archivo.
+- [X] T055 Actualizar `specs/README.md`: fila de la 002 como implementada (dirección "Cuaderno cálido"); en "Reglas vigentes que cambiaron entre specs" agregar: FR-024 de 001 en el Dashboard ("Sin movimientos en este periodo." y "Sin movimientos en este año."), FR-001 de 001 precisado (selector de año solo donde el año filtra datos; no en Ajustes) y la regla de colores de fábrica de FR-010 (formato sigue en v2).
+- [X] T056 Actualizar `CLAUDE.md` con las decisiones de diseño y convenciones nuevas de esta feature, una línea por decisión, con referencia a la spec (p. ej. "[002] ..."). No incluyas entradas por incluir, asegúrate siempre de que es información transversal y relevante para el proyecto que pueden aprovechar futuras features. Candidatas (plan, paso 14): reemplazar la línea de "Guía visual única" por la nueva (tokens de la Tabla 1 en `tema.ts`, `Texto` con 7 niveles y familia, `Icono` en lugar de emojis o caracteres); "cambios de valores de fábrica que no son de esquema: función pura idempotente al cargar y al combinar, sin subir `VERSION_ESQUEMA`, solo si el valor guardado es exactamente el de fábrica anterior y sin tocar `modificado`"; "fuentes e íconos como archivos en `assets/fonts/` cargados con `expo-font`; fuentes del PDF regeneradas con `scripts/fuentes-pdf.mjs`".
 
 ---
 
@@ -441,49 +174,57 @@ En cada pantalla:
 
 ### Phase Dependencies
 
-- **Setup (T001–T007)**: T001–T003 antes de tocar código. T004 → T005, y T005 se ejecuta **antes** de T006 y de cualquier cambio en `src/exportar/`. T006 → T007.
-- **Foundational (T008–T013)**: depende de Setup y bloquea US1, US2 y US3. T008 primero (pruebas). T009 → T010 → T011 → T012 van en orden porque tocan el mismo archivo. T013 al final; su tarjeta de la paleta se necesita en T040 y T054.
-- **US1 (T014–T040)**: depende de Foundational.
-  - T014 (`Texto`) antes de todo lo demás de US1.
-  - T014 → T015 → T016, los dos últimos en `controles.tsx`.
-  - T017 en paralelo con T015–T016. T018 requiere T014, T015 y T017.
-  - T019–T023 y T025 en paralelo entre sí, tras T014. T020 antes de T024.
-  - T026 requiere T018. T026 → T027.
-  - T028–T035 en paralelo, tras T016, T018–T025 y T026. T034 requiere la prop `cargando` de T015.
-  - T036 → T037. T038 es independiente de T036–T037 (otros archivos) y puede ir en paralelo con las pantallas.
-  - T039–T040 al final.
-- **US2 (T041–T043)**: depende de Foundational y de T004–T005. Es independiente de US1 y US3.
-- **US3 (T044–T047)**: depende de Foundational y de T004–T007. Es independiente de US1 y US2. T041 y T044 editan el mismo archivo de pruebas, así que no deben hacerse a la vez.
-- **Polish (T048–T055)**: después de las historias que se entreguen. T055 va al final, solo tras T048–T049.
+- **Setup (Phase 1)**: T001 antes de cualquier cambio de código (la línea base debe capturar la versión actual). T002 y T003 en paralelo.
+- **Foundational (Phase 2)**: depende de T002–T003. T004 → T005 → T006/T007/T008 → T009 → T010 (tarjeta de referencia). Bloquea todas las historias.
+- **US1 (Phase 3)**: depende de Phase 2. T011 → T012 → T013 → T014 (datos) es independiente de T015–T023 (presentación). T021 y T022 dependen de T009 y T018.
+- **US2 (Phase 4)**: depende de US1 (las pantallas ya compilan con la guía nueva). T024 → T026; T025 → T027; T028–T033 en paralelo; T035–T039 dependen de sus componentes y de T026/T027.
+- **US3 (Phase 5)**: depende de US2 en las pantallas que reorganiza (T042 sobre T035–T038). T041 y T043 pueden empezar tras Phase 2.
+- **US4 (Phase 6)** y **US5 (Phase 7)**: solo dependen de Phase 2 (T005). Pueden hacerse en paralelo con US1–US3.
+- **Polish (Phase 8)**: al final.
 
 ### User Story Dependencies
 
-- **US1 (P1)**: sin dependencias de otras historias.
-- **US2 (P2)**: sin dependencias de otras historias. Usa `colores`, `variablesCss` y `colorDiferencia`/clases de `tema.ts` (Foundational), no componentes de US1.
-- **US3 (P3)**: sin dependencias de otras historias.
+- **US1 (P1)**: base; nada más la necesita salvo US2/US3 en las pantallas.
+- **US2 (P2)**: usa los componentes adaptados de US1.
+- **US3 (P3)**: usa la disposición de US2.
+- **US4 (P4)** y **US5 (P5)**: independientes de US1–US3; comparten `exportar.test.ts` (T048 antes que T050).
+
+### Within Each User Story
+
+- Pruebas de lógica primero y fallando (T011, T024, T025, T048, T050).
+- Modelo/lógica → componentes → pantallas.
+
+### Parallel Opportunities
+
+- T002 ∥ T003.
+- T007 ∥ T008 tras T005/T006.
+- US1: T011 ∥ T015 ∥ T016 ∥ T017 ∥ T018 ∥ T019 ∥ T020 ∥ T023.
+- US2: T024 ∥ T025 ∥ T028 ∥ T029 ∥ T030 ∥ T031 ∥ T032 ∥ T033.
+- US3: T041 ∥ T043.
+- US4/US5 completas en paralelo con US1–US3 (otra persona o rama).
 
 ---
 
 ## Parallel Example: User Story 1
 
-```text
-# Tras T014 (Texto):
-T015→T016 src/ui/controles.tsx      T017 tests/presentacion/dialogo.test.ts
-T019 src/ui/Tarjeta.tsx   T020 src/ui/Tabla.tsx   T021 src/ui/Total.tsx
-T022 Monto/SinDatos       T023 src/ui/Aviso.tsx   T025 src/ui/SelectorAnio.tsx
-T036 tests/presentacion/recursos.test.ts          T038 recoloreo de PNG (fuera del repo)
-# T018 dialogo.tsx tras T015+T017; T024 Barras.tsx tras T020
-
-# Tras T018 y T026–T027, pantallas en paralelo:
-T028 index.tsx   T029 gasto.tsx   T030 catalogo.tsx   T031 confirmar-catalogo.tsx
-T032 presupuesto.tsx   T033 dashboard.tsx   T034 reportes.tsx   T035 ajustes.tsx
+```bash
+Task: "T011 [US1] tests/logica/colores-fabrica.test.ts"
+Task: "T015 [US1] Barra inferior y cabeceras en app/(tabs)/_layout.tsx"
+Task: "T017 [US1] Reescribir src/ui/dialogo.tsx"
+Task: "T018 [US1] Adaptar Tarjeta, Total, Monto, Tabla"
+Task: "T023 [US1] Splash, ícono y app.json"
 ```
 
-## Parallel Example: US2 y US3
+## Parallel Example: User Story 2
 
-```text
-# Tras Foundational, US2 (src/exportar/pdf.ts) y US3 (src/exportar/excel.ts) pueden avanzar
-# en paralelo; solo deben coordinar las ediciones de tests/presentacion/exportar.test.ts.
+```bash
+Task: "T024 [US2] tests/logica/avance.test.ts"
+Task: "T025 [US2] tests/logica/resumen-filtros.test.ts"
+Task: "T028 [US2] src/ui/CifraProtagonista.tsx"
+Task: "T030 [US2] src/ui/Segmentado.tsx"
+Task: "T031 [US2] src/ui/TiraMeses.tsx"
+Task: "T032 [US2] src/ui/FiltrosPlegables.tsx"
+Task: "T033 [US2] src/ui/MenuOpciones.tsx"
 ```
 
 ---
@@ -492,20 +233,22 @@ T032 presupuesto.tsx   T033 dashboard.tsx   T034 reportes.tsx   T035 ajustes.tsx
 
 ### MVP First (User Story 1 Only)
 
-1. Setup (T001–T007): la línea base (también los diálogos, el splash y el ícono), la huella y la referencia, **antes** de cualquier cambio.
-2. Foundational (T008–T013).
-3. US1 (T014–T040). Validar con quickstart §3 y §3b y **parar a revisar**: es lo que el usuario ve a diario.
+1. Phase 1 (línea base primero) y Phase 2.
+2. Phase 3 (US1): la app entera con la identidad nueva y los colores de categoría migrados, sin reorganizar.
+3. **Validar**: quickstart §2 y filas "Todas"/"Barra inferior"/"Gasto" de §3; `npm test`.
 
 ### Incremental Delivery
 
-1. MVP (US1) → entregar. Para ver el ícono y el splash hace falta una compilación nueva.
-2. US2 (PDF) → validar con quickstart §4 → entregar.
-3. US3 (Excel) → validar con quickstart §4 → entregar.
-4. Polish (T048–T055) para cerrar: sin nombres de colores antiguos, búsquedas vacías, huella intacta y datos sin regresión.
+1. US1 → identidad (MVP).
+2. US2 → cifra protagonista, filtros plegados, segmentados, menú ⋯.
+3. US3 → estados vacíos, avisos, accesibilidad.
+4. US4 → PDF; US5 → Excel (pueden adelantarse en paralelo).
+5. Polish → verificación, quickstart, README y CLAUDE.md.
 
-### Notes
+---
 
-- Cada tarea debe dejar la app compilando y `npm test` en verde. Excepción: las pruebas escritas para fallar primero (T008, T017, T036, T041, T044) quedan en rojo solo hasta la tarea que las cumple.
-- Si una tarea exigiera cambiar un texto, un cálculo o un archivo de `src/logica/` o `src/datos/`, detenerse: queda fuera de alcance (FR-001).
-- `tests/presentacion/__referencia__/` se genera una sola vez (T005) y no se regenera después de los cambios.
-- Al pasar a `mostrarDialogo`, revisar que cada llamada conserve exactamente sus argumentos. Es un cambio de nombre, no una reescritura del flujo.
+## Notes
+
+- [P] = archivos distintos y sin dependencias pendientes.
+- Hacer commit tras cada tarea o grupo lógico; cada checkpoint deja la app funcionando.
+- Si una tarea exige cambiar un texto fuera de la lista de FR-001, parar y proponerlo; no cambiarlo.

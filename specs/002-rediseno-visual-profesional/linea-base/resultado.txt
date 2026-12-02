@@ -1,4 +1,28 @@
-Línea base (antes del rediseño) — 2026-11-27
-npm test:        8 suites, 132 pruebas, todas pasan
-npm run lint:    sin errores
-npx tsc --noEmit: sin errores (exit 0)
+Resultado de la spec 002 "Cuaderno cálido" — 2026-12-02
+
+Línea base (T001), antes de tocar código:
+  npm test: 12 suites, 182 pruebas, todas pasan.
+  huella.txt: SHA-256 de reportes.ts, dinero.ts, fechas.ts y validaciones.ts.
+  exportados/: HTML del PDF, .xlsx y celdas (JSON) de Resumen, Comparativa y Detalle con la muestra
+    de tests/presentacion/exportar.test.ts (Marzo 2026; comparativa Feb–Mar 2026).
+  iconos-originales/: icon.png, android-icon-*.png, splash-icon.png e icon.json azules.
+  capturas/: PENDIENTE (requieren teléfono o emulador con la versión anterior).
+
+Comprobaciones automáticas (T052, T053), tras implementar:
+  npm test: 15 suites, 210 pruebas, todas pasan. tests/logica/ existentes sin editar (git diff vacío)
+    y dialogo.test.ts sin cambios.
+  npx tsc --noEmit: sin errores.
+  npx expo lint: 1 error preexistente en src/datos/contexto.tsx:167 (react-hooks/refs, "Cannot access
+    refs during render"); ya estaba en master y ese archivo queda fuera del alcance del plan.
+  Huella SHA-256: coincide exactamente con huella.txt.
+  Búsquedas R13: sin hex fuera de tema.ts en app/ y src/ui/, sin emojis ni ◀ ▶ ↑ ↓ ← ℹ ✓ ✕, sin
+    colores.primario, sin <Text fuera de Texto/Icono, sin Alert.alert en app/, sin SinDatos.
+
+Limitación conocida:
+  Fraunces (distribución oficial) no trae cifras tabulares (sin función "tnum"; dígitos proporcionales).
+  Los montos de filas y columnas usan Inter 500 tabular; la cifra protagonista y los totales en
+  Fraunces quedan con dígitos proporcionales.
+
+Validación manual (T054): PENDIENTE. Ejecutar quickstart.md §2–§5 en 360 pt y 430 pt, texto al 100 %
+y 130 %, modo avión, modo oscuro, "reducir movimiento" y lector de pantalla; ícono y splash en una
+compilación de desarrollo. La prueba con usuarios (§6) se anota aquí cuando se haga.

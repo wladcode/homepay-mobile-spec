@@ -7,18 +7,14 @@ import { colores, colorMonto, espacio } from "./tema";
 
 type Props = { etiqueta: string; centavos: number; color?: string; detalle?: string };
 
-/** Total destacado: un solo elemento accesible "Etiqueta: $X" (FR-011, FR-019). */
+/** Total: rótulo en `etiqueta`, monto en `total` (Fraunces), línea superior `borde`; un solo elemento accesible (FR-020, FR-045). */
 export const Total = ({ etiqueta, centavos, color, detalle }: Props) => (
-  <View
-    accessible
-    accessibilityLabel={`${etiqueta}: ${formatearMonto(centavos)}${detalle ? `. ${detalle}` : ""}`}
-    style={estilos.total}
-  >
+  <View accessible accessibilityLabel={`${etiqueta}: ${formatearMonto(centavos)}${detalle ? `. ${detalle}` : ""}`} style={estilos.total}>
     <View style={estilos.textos}>
-      <Texto style={estilos.etiqueta}>{etiqueta}</Texto>
+      <Texto nivel="etiqueta">{etiqueta}</Texto>
       {detalle ? <Texto nivel="secundario">{detalle}</Texto> : null}
     </View>
-    <Monto centavos={centavos} nivel="total" color={color ?? colorMonto(centavos, colores.primario)} />
+    <Monto centavos={centavos} nivel="total" color={color ?? colorMonto(centavos)} />
   </View>
 );
 
@@ -26,12 +22,11 @@ const estilos = StyleSheet.create({
   total: {
     flexDirection: "row",
     alignItems: "center",
-    gap: espacio.m,
-    borderTopWidth: 1.5,
-    borderTopColor: colores.primario,
-    paddingTop: espacio.s,
-    marginTop: espacio.s,
+    gap: espacio[3],
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
+    paddingTop: espacio[3],
+    marginTop: espacio[2],
   },
-  textos: { flex: 1 },
-  etiqueta: { fontWeight: "700", color: colores.primario },
+  textos: { flex: 1, gap: espacio[1] },
 });
