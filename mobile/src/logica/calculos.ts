@@ -1,6 +1,6 @@
-import type { Centavos, Datos, Fecha, Gasto, MarcaTiempo, PresupuestoMensual, TipoGasto } from "../datos/modelo";
+import type { Centavos, Datos, Fecha, Gasto, ItemCatalogo, MarcaTiempo, PresupuestoMensual, TipoGasto } from "../datos/modelo";
 import { anioDe, mesDe, primerDiaMes, semanaDe, ultimoDiaMes } from "./fechas";
-import { totalPresupuesto } from "./validaciones";
+import { normalizarTexto, totalPresupuesto } from "./validaciones";
 
 // ---------- Filtros y resúmenes ----------
 
@@ -24,6 +24,56 @@ export const filtrarGastos = (gastos: readonly Gasto[], filtro: FiltroGastos): G
 
 export const ordenarTipos = (tipos: readonly TipoGasto[]): TipoGasto[] =>
   [...tipos].sort((a, b) => a.orden - b.orden);
+
+// ---------- Ítems del catálogo (spec 003) ----------
+
+/** Alfabético sin mayúsculas ni tildes; desempate por el nombre original (research R5). */
+export const ordenarItems = (items: readonly ItemCatalogo[]): ItemCatalogo[] =>
+  [...items].sort((a, b) => normalizarTexto(a.nombre).localeCompare(normalizarTexto(b.nombre), "es") || a.nombre.localeCompare(b.nombre, "es"));
+
+export const itemsDeTipo = (items: readonly ItemCatalogo[], tipoId: string): ItemCatalogo[] =>
+  ordenarItems(items.filter((i) => i.tipoId === tipoId));
+
+export type ResultadoBusqueda = { tipo: TipoGasto; item: ItemCatalogo };
+
+/**
+ * Buscador combinado (research R7): pares cuyo ítem o categoría contiene el texto, sin mayúsculas ni tildes.
+ * Si coincide la categoría entran todos sus ítems. Orden: categoría (orden del catálogo) y luego ítem.
+ */
+export const buscarItems = (tipos: readonly TipoGasto[], items: readonly ItemCatalogo[], texto: string): ResultadoBusqueda[] => {
+  const buscado = normalizarTexto(texto);
+  if (buscado === "") return [];
+  const resultado: ResultadoBusqueda[] = [];
+  for (const tipo of ordenarTipos(tipos)) {
+    const coincideTipo = normalizarTexto(tipo.nombre).includes(buscado);
+    for (const item of itemsDeTipo(items, tipo.id)) {
+      if (coincideTipo || normalizarTexto(item.nombre).includes(buscado)) resultado.push({ tipo, item });
+    }
+  }
+  return resultado;
+};
+
+/** Categorías sin ítems cuyo nombre coincide con la búsqueda: el selector muestra "No hay ítems disponibles…" (FR-018). */
+export const tiposSinItemsBuscados = (tipos: readonly TipoGasto[], items: readonly ItemCatalogo[], texto: string): TipoGasto[] => {
+  const buscado = normalizarTexto(texto);
+  if (buscado === "") return [];
+  return ordenarTipos(tipos).filter((t) => normalizarTexto(t.nombre).includes(buscado) && itemsDeTipo(items, t.id).length === 0);
+};
+
+export const usoItem = (datos: Pick<Datos, "gastos">, itemId: string): number => datos.gastos.filter((g) => g.itemId === itemId).length;
+
+/** Mover ítem (FR-008): el ítem y todos sus gastos pasan a la categoría destino; los presupuestos no cambian. */
+export const aplicarMoverItem = (datos: Datos, itemId: string, destinoTipoId: string, ahora: MarcaTiempo): Datos => ({
+  ...datos,
+  items: datos.items.map((i) => (i.id === itemId ? { ...i, tipoId: destinoTipoId, modificado: ahora } : i)),
+  gastos: datos.gastos.map((g) => (g.itemId === itemId ? { ...g, tipoId: destinoTipoId, modificado: ahora } : g)),
+});
+
+export const aplicarEliminarItem = (datos: Datos, itemId: string, ahora: MarcaTiempo): Datos => ({
+  ...datos,
+  items: datos.items.filter((i) => i.id !== itemId),
+  eliminados: [...datos.eliminados.filter((e) => !(e.entidad === "item" && e.id === itemId)), { entidad: "item", id: itemId, eliminado: ahora }],
+});
 
 export type FilaResumen = {
   tipo: TipoGasto;
@@ -217,42 +267,21 @@ export const proyectadoVsReal = (datos: Pick<Datos, "gastos" | "tipos" | "presup
 export const avisosDelMes = (datos: Pick<Datos, "gastos" | "tipos" | "presupuestos">, mes: string): FilaProyectado[] =>
   proyectadoVsReal(datos, mes).filas.filter((f) => f.aviso !== null);
 
-// ---------- Eliminar tipo personalizado (FR-009) ----------
+// ---------- Eliminar tipo personalizado (spec 003, FR-011) ----------
 
-export const impactoEliminarTipo = (datos: Pick<Datos, "gastos" | "presupuestos">, tipoId: string) => {
-  const numGastos = datos.gastos.filter((g) => g.tipoId === tipoId).length;
-  const numMeses = datos.presupuestos.filter((p) => p.proyectados[tipoId] !== undefined).length;
-  const gastosTxt = numGastos === 1 ? "1 gasto" : `${numGastos} gastos`;
-  const mesesTxt = numMeses === 1 ? "1 mes de presupuesto" : `${numMeses} meses de presupuesto`;
-  const afectados = numGastos + numMeses === 1 ? "afectado" : "afectados";
-  return { numGastos, numMeses, texto: `${gastosTxt} y ${mesesTxt} ${afectados}` };
-};
-
-export type OpcionEliminarTipo = { modo: "reasignar"; destinoId: string } | { modo: "eliminar" };
-
-export const aplicarEliminarTipo = (datos: Datos, tipoId: string, opcion: OpcionEliminarTipo, ahora: MarcaTiempo): Datos => {
-  const eliminados = datos.eliminados.filter((e) => !(e.entidad === "tipo" && e.id === tipoId));
-  eliminados.push({ entidad: "tipo", id: tipoId, eliminado: ahora });
-
-  const presupuestos = datos.presupuestos.map((p) => {
-    const monto = p.proyectados[tipoId];
-    if (monto === undefined) return p;
-    const proyectados = { ...p.proyectados };
-    delete proyectados[tipoId];
-    if (opcion.modo === "reasignar") proyectados[opcion.destinoId] = (proyectados[opcion.destinoId] ?? 0) + monto;
-    return { ...p, proyectados, modificado: ahora };
-  });
-
-  let gastos: Gasto[];
-  if (opcion.modo === "reasignar") {
-    gastos = datos.gastos.map((g) => (g.tipoId === tipoId ? { ...g, tipoId: opcion.destinoId, modificado: ahora } : g));
-  } else {
-    gastos = [];
-    for (const g of datos.gastos) {
-      if (g.tipoId === tipoId) eliminados.push({ entidad: "gasto", id: g.id, eliminado: ahora });
-      else gastos.push(g);
-    }
-  }
-
-  return { ...datos, tipos: datos.tipos.filter((t) => t.id !== tipoId), gastos, presupuestos, eliminados };
+/** Quita el tipo y sus ítems y los registra en `eliminados`. Se llama solo tras `validarEliminarTipo` (sin vínculos). */
+export const aplicarEliminarTipo = (datos: Datos, tipoId: string, ahora: MarcaTiempo): Datos => {
+  const idsItems = new Set(datos.items.filter((i) => i.tipoId === tipoId).map((i) => i.id));
+  const yaRegistrado = (e: { entidad: string; id: string }) =>
+    (e.entidad === "tipo" && e.id === tipoId) || (e.entidad === "item" && idsItems.has(e.id));
+  return {
+    ...datos,
+    tipos: datos.tipos.filter((t) => t.id !== tipoId),
+    items: datos.items.filter((i) => !idsItems.has(i.id)),
+    eliminados: [
+      ...datos.eliminados.filter((e) => !yaRegistrado(e)),
+      { entidad: "tipo", id: tipoId, eliminado: ahora },
+      ...[...idsItems].map((id) => ({ entidad: "item" as const, id, eliminado: ahora })),
+    ],
+  };
 };

@@ -24,10 +24,10 @@ Resultado esperado: todo en verde.
 | 2 | Nuevo gasto → escribir "luz" → tocar "servicios básicos › luz" → monto 25,00 → Guardar. Cronometrar. | Gasto guardado en menos de 30 s; el total del día de servicios básicos sube $25,00 | SC-001, FR-014 |
 | 3 | Nuevo gasto → escribir "tel" | Aparece "servicios básicos › teléfono" y se elige con un toque | SC-002 |
 | 4 | Nuevo gasto → escribir "telefono" (sin tilde) | Aparece "teléfono" | Edge Cases |
-| 5 | Nuevo gasto → borrar búsqueda → tocar "servicios básicos" | Chips agua, internet, luz, teléfono en ese orden | FR-015 |
-| 6 | Elegir "servicios básicos › luz" y luego tocar la categoría "necesarios" | El ítem se borra; Guardar muestra "Selecciona un ítem" | FR-016, FR-017 |
+| 5 | Nuevo gasto → escribir "servicios" | Filas agua, internet, luz, teléfono de "servicios básicos" en ese orden; no hay chips de categorías ni de ítems en ningún momento | FR-015 |
+| 6 | Elegir "servicios básicos › luz", luego buscar "salud" y tocar "necesarios › salud" | La selección cambia a "necesarios › salud" (categoría e ítem juntos). Editar un gasto antiguo sin ítem → Guardar muestra "Selecciona un ítem" | FR-016, FR-017 |
 | 7 | Guardar sin categoría | "Selecciona una categoría y un ítem"; no se guarda | SC-003 |
-| 8 | Catálogo → Agregar tipo "mascotas" → Nuevo gasto → elegir "mascotas" | "No hay ítems disponibles para esta categoría"; no se puede guardar | FR-018 |
+| 8 | Catálogo → Agregar tipo "mascotas" → Nuevo gasto → escribir "mascotas" | "No hay ítems disponibles para esta categoría"; no hay nada que elegir ni se puede guardar | FR-018 |
 | 9 | Catálogo → necesarios → Ítems → Agregar "farmacia" | Aparece entre "educación" y "salud" | FR-004, SC-004 |
 | 10 | Agregar "Farmacia", luego "fármacia" | "Ya existe un ítem con ese nombre en esta categoría" | FR-006, SC-005 |
 | 11 | Agregar "", "   ", "luz*" y un nombre de 41 caracteres | Mensaje correspondiente en cada caso; no se agrega | FR-005 |

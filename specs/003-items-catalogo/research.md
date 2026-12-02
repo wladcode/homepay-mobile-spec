@@ -60,13 +60,13 @@ Todas las dudas de producto se resolvieron en la spec (sección *Clarifications*
 - **Decisión**: se usa una función pura `buscarItems(tipos, items, texto)`:
   - Devuelve pares `{ tipo, item }` cuyo nombre de ítem **o** nombre de categoría contiene el texto normalizado (si coincide la categoría, entran todos sus ítems).
   - Ordena por categoría (orden del catálogo) y luego por ítem (alfabético).
-  - Si el texto está vacío, devuelve lista vacía y el control muestra la navegación categoría → ítems.
+  - Si el texto está vacío, devuelve lista vacía y el control muestra solo la selección actual.
 
   Se usa en `SelectorItem.tsx`:
   - un `Campo` de texto;
   - debajo, los resultados como filas "categoría › ítem" que se pueden tocar;
-  - sin texto, los chips de categoría (como hoy) y, al elegir una, los chips de sus ítems en orden alfabético.
-- **Rationale**: cumple FR-014..FR-016 con controles que ya existen (`Campo`, `Chip`, `FilaChips`, `FilaTabla`), sin listas desplegables nativas ni librerías.
+  - sin texto, solo la selección actual (revisión: se retiró la navegación por chips categoría → ítems porque duplicaba el buscador y recargaba la pantalla).
+- **Rationale**: cumple FR-014..FR-016 con controles que ya existen (`Campo`, `Chip`, `FilaChips`, `FilaTabla`), sin listas desplegables nativas ni librerías. Escribir el nombre de una categoría lista todos sus ítems, así que la navegación por chips no aporta nada que el buscador no cubra.
 - **Alternatives considered**: un modal de pantalla completa con `FlatList`. Se descartó porque es más código, y con cientos de ítems como máximo no hace falta virtualizar.
 
 ## R8. Nueva regla de eliminación de categorías (reemplaza FR-009 de 001)

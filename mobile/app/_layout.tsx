@@ -29,6 +29,7 @@ export default function RootLayout() {
         <Stack.Screen name="confirmar-catalogo" options={{ title: "Confirmar catálogo" }} />
         <Stack.Screen name="gasto" options={{ title: "Gasto", presentation: "modal" }} />
         <Stack.Screen name="catalogo" options={{ title: "Catálogo" }} />
+        <Stack.Screen name="items" options={{ title: "Ítems" }} />
       </Stack>
       <DialogoHost />
     </DatosProvider>

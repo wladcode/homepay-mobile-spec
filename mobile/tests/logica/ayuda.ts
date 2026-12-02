@@ -1,4 +1,4 @@
-import { TIPOS_PREDETERMINADOS, type Datos, type Gasto, type PresupuestoMensual, type TipoGasto } from "../../src/datos/modelo";
+import { ITEMS_SUGERIDOS, TIPOS_PREDETERMINADOS, type Datos, type Gasto, type ItemCatalogo, type PresupuestoMensual, type TipoGasto } from "../../src/datos/modelo";
 
 export const T0 = "2026-01-01T00:00:00.000Z";
 
@@ -20,9 +20,10 @@ export const presupuesto = (parcial: Partial<PresupuestoMensual> & Pick<Presupue
 });
 
 export const datos = (parcial: Partial<Datos> = {}): Datos => ({
-  version: 1,
+  version: 2,
   catalogoConfirmado: true,
   tipos: tiposBase(),
+  items: [...ITEMS_SUGERIDOS],
   gastos: [],
   presupuestos: [],
   eliminados: [],
@@ -36,4 +37,9 @@ export const tipoPersonalizado = (id: string, nombre: string, orden = 5): TipoGa
   orden,
   predeterminado: false,
   modificado: T0,
+});
+
+export const item = (parcial: Partial<ItemCatalogo> & Pick<ItemCatalogo, "id" | "tipoId" | "nombre">): ItemCatalogo => ({
+  modificado: T0,
+  ...parcial,
 });

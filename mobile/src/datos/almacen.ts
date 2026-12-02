@@ -3,8 +3,8 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
 import { hoy } from "../logica/fechas";
-import { crearRespaldo, nombreRespaldo } from "../logica/respaldo";
-import { TIPOS_PREDETERMINADOS, VERSION_ESQUEMA, type Datos } from "./modelo";
+import { crearRespaldo, migrarDatos, nombreRespaldo } from "../logica/respaldo";
+import { ITEMS_SUGERIDOS, TIPOS_PREDETERMINADOS, VERSION_ESQUEMA, type Datos } from "./modelo";
 
 const NOMBRE_DATOS = "datos.json";
 const NOMBRE_TEMPORAL = "datos.tmp.json";
@@ -13,16 +13,18 @@ export const datosIniciales = (ahora: string = new Date().toISOString()): Datos 
   version: VERSION_ESQUEMA,
   catalogoConfirmado: false,
   tipos: TIPOS_PREDETERMINADOS.map((t) => ({ ...t, modificado: ahora })),
+  items: [...ITEMS_SUGERIDOS],
   gastos: [],
   presupuestos: [],
   eliminados: [],
 });
 
-const esDatos = (v: unknown): v is Datos => {
+/** Forma mínima de datos.json en v1 (sin ítems) o v2 (spec 003). */
+const esDatos = (v: unknown): v is Datos | (Omit<Datos, "version" | "items"> & { version: 1 }) => {
   if (typeof v !== "object" || v === null) return false;
   const d = v as Record<string, unknown>;
   return (
-    typeof d.version === "number" &&
+    (d.version === 1 || (d.version === VERSION_ESQUEMA && Array.isArray(d.items))) &&
     typeof d.catalogoConfirmado === "boolean" &&
     Array.isArray(d.tipos) &&
     Array.isArray(d.gastos) &&
@@ -44,7 +46,8 @@ export const cargarDatos = async (): Promise<Datos> => {
   try {
     const contenido: unknown = JSON.parse(await archivo.text());
     if (!esDatos(contenido)) throw new Error("formato");
-    return contenido;
+    // Un datos.json v1 se migra en memoria; se reescribe en v2 con el siguiente guardado normal.
+    return migrarDatos(contenido);
   } catch {
     const apartado = new File(Paths.document, `datos.danado-${Date.now()}.json`);
     // Si no se puede apartar, se intenta copiar: el original nunca debe sobrescribirse sin copia.

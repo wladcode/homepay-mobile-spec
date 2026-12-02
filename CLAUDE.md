@@ -10,6 +10,11 @@ App móvil (Android/iOS) sin conexión para que familias en Ecuador registren ga
 - Estado global con React Context (`src/datos/contexto.tsx`); sin librería de estado ni de gráficos (barras propias).
 - Exportar: PDF con `expo-print` (CSS generado desde `tema.ts`), Excel con `xlsx-js-style` (única dependencia externa).
 - Guía visual única en `src/ui/tema.ts`; usar `Texto` (tope 130%) en vez de `Text` y `mostrarDialogo` en vez de `Alert.alert` en `app/`.
+- [003] Esquema `datos.json`/respaldo en `version: 2`; cada cambio de esquema sube `VERSION_ESQUEMA` y agrega una migración pura (`migrarDatos` en `respaldo.ts`) que se aplica al cargar y al restaurar. Respaldos con versión mayor se rechazan con "Actualiza la aplicación".
+- [003] Comparar textos del usuario sin mayúsculas ni tildes con `normalizarTexto` (`validaciones.ts`), sin `String.prototype.normalize`. Se usa para duplicados, orden alfabético y búsqueda.
+- [003] Los registros sembrados por la app usan un id fijo (`<tipoId>--<slug>`) y `modificado = 2000-01-01T00:00:00.000Z`: no se duplican entre teléfonos y cualquier cambio del usuario gana al combinar.
+- [003] Catálogo de dos niveles: `Datos.items` (lista plana con `tipoId`) y `Gasto.itemId?` opcional. El gasto conserva `tipoId` (los totales siguen por categoría) con la invariante `gasto.tipoId === item.tipoId`, que se mantiene en `validarGasto`, `aplicarMoverItem` y `combinar`.
+- [003] Eliminar categorías o ítems se bloquea si tienen vínculos (gastos vigentes o montos proyectados); nunca se reasignan ni se borran gastos en cascada (reemplaza FR-009 de 001).
 
 ## Arrancar y probar (desde `mobile/`)
 - `npm install` · `npx expo start` (QR con Expo Go)

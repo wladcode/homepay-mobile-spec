@@ -94,7 +94,7 @@ mobile/
 │   │   ├── calculos.ts           # CAMBIA: ordenarItems, buscarItems, aplicarMoverItem, aplicarEliminarTipo (sin reasignar)
 │   │   └── respaldo.ts           # CAMBIA: migrarDatos v1→v2, validación y combinación de ítems
 │   └── ui/
-│       └── SelectorItem.tsx      # NUEVO: buscador combinado + navegación categoría → ítems
+│       └── SelectorItem.tsx      # NUEVO: buscador combinado (solo buscador, sin chips; FR-015 revisado)
 └── tests/logica/
     ├── items.test.ts             # NUEVO: validar, ordenar, buscar, mover, eliminar ítems
     ├── validaciones.test.ts      # CAMBIA: gasto con ítem; eliminar tipo con vínculos

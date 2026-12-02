@@ -36,18 +36,16 @@ Todos los diálogos usan `mostrarDialogo` y todos los textos `Texto`, con la gu�
 
 ## Formulario de gasto (`/gasto`) — cambia
 
-Los chips de "Tipo" se reemplazan por el control **"Categoría e ítem"** (`SelectorItem`):
+Los chips de "Tipo" se reemplazan por el control **"Categoría e ítem"** (`SelectorItem`), que es **solo un buscador** (FR-015 revisado: sin chips de categorías ni de ítems):
 
 1. Campo de búsqueda con el texto de ayuda "Busca por categoría o ítem".
 2. **Con texto**:
    - Se listan filas "categoría › ítem" (punto de color de la categoría).
    - Al tocar una, se fijan ambos y se limpia la búsqueda.
-   - Si no hay coincidencias, se muestra "Sin resultados".
-3. **Sin texto**:
-   - Se muestran los chips de categorías (orden del catálogo).
-   - Al elegir una, se muestran los chips de sus ítems en orden alfabético.
-   - Si la categoría no tiene ítems: "No hay ítems disponibles para esta categoría".
-4. **Selección actual**: se muestra como "categoría › ítem". Si se cambia de categoría, el ítem se borra.
+   - Si el texto coincide con una categoría, se listan todos sus ítems (orden alfabético).
+   - Si no hay coincidencias: "No hay ítems disponibles para esta categoría" cuando el texto coincide con alguna categoría sin ítems; si no, "Sin resultados".
+3. **Sin texto**: no se muestran chips; solo la selección actual.
+4. **Selección actual**: se muestra como "categoría › ítem". Categoría e ítem cambian siempre juntos al elegir un resultado. Si la categoría elegida no tiene ítems (gasto antiguo): "No hay ítems disponibles para esta categoría".
 5. **Gasto antiguo sin ítem**: se abre con su categoría elegida y el ítem vacío.
 
 ### Mensajes de error al guardar

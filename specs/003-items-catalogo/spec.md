@@ -17,15 +17,19 @@
 - Q: Los gastos existentes no tienen ítem y las categorías arrancan vacías. ¿Cómo se evita que nadie pueda registrar gastos tras la actualización? → A: Las categorías predeterminadas traen ítems sugeridos y editables. Los gastos existentes quedan "sin ítem", y el ítem se exige al crear un gasto nuevo o al editar uno antiguo.
 - Q: ¿Dónde más aparece el ítem? → A: En ningún otro lugar. Presupuesto, lista del día, dashboard, reportes y exportes siguen trabajando solo por categoría.
 - Q: ¿Qué caracteres se permiten en el nombre de un ítem? → A: Letras (con tildes, ñ y ü), números, espacios y los signos `. , - /`.
-- Q: ¿Cómo se eligen la categoría y el ítem en el gasto? → A: Con un buscador combinado: al escribir "luz" aparece "servicios básicos › luz" y al elegirlo se fijan ambos. También se puede navegar categoría → ítems.
+- Q: ¿Cómo se eligen la categoría y el ítem en el gasto? → A: Con un buscador combinado: al escribir "luz" aparece "servicios básicos › luz" y al elegirlo se fijan ambos. ~~También se puede navegar categoría → ítems.~~ (Retirado en la revisión del selector: solo buscador.)
 - Q: ¿Qué se puede editar de un ítem? → A: El nombre y la categoría. Los gastos del ítem se mueven con él.
 - Q: ¿Qué ítems sugeridos se precargan? → A: La lista de FR-003.
+
+### Session 2026-12-01 (revisión del selector)
+
+- Q: En "Nuevo gasto" conviven el buscador y los botones de categorías e ítems, y la pantalla se llena de información innecesaria. ¿Cómo queda el selector? → A: **Solo buscador.** Se quitan los botones (chips) de categorías e ítems. Para ver todos los ítems de una categoría basta con escribir su nombre. Debajo del campo solo se muestra la selección actual. Esto **reemplaza FR-015** (navegar categoría → ítems) y ajusta FR-016 y FR-018.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Registrar un gasto con categoría e ítem (Priority: P1)
 
-Al registrar o editar un gasto, el usuario elige la categoría y el ítem que mejor lo describen (por ejemplo, "servicios básicos › luz"). Puede escribir parte del nombre para encontrarlo rápido, o elegir primero la categoría y después uno de sus ítems, que aparecen en orden alfabético. No puede guardar el gasto sin una categoría y un ítem válidos.
+Al registrar o editar un gasto, el usuario elige la categoría y el ítem que mejor lo describen (por ejemplo, "servicios básicos › luz"). Escribe parte del nombre del ítem o de la categoría para encontrarlo rápido; al escribir el nombre de una categoría aparecen todos sus ítems en orden alfabético. No puede guardar el gasto sin una categoría y un ítem válidos.
 
 **Why this priority**: Es la razón de ser de la funcionalidad: dar más detalle a cada gasto. Como las categorías predeterminadas ya traen ítems sugeridos, funciona desde el primer día sin configurar nada.
 
@@ -34,12 +38,12 @@ Al registrar o editar un gasto, el usuario elige la categoría y el ítem que me
 **Acceptance Scenarios**:
 
 1. **Given** el catálogo con los ítems sugeridos, **When** el usuario escribe "luz" en el selector del gasto, **Then** aparece la opción "servicios básicos › luz" y, al elegirla, quedan seleccionados la categoría "servicios básicos" y el ítem "luz".
-2. **Given** el formulario de gasto, **When** el usuario elige la categoría "servicios básicos", **Then** se listan solo sus ítems en orden alfabético: agua, internet, luz, teléfono.
+2. **Given** el formulario de gasto, **When** el usuario escribe "servicios" en el selector, **Then** se listan solo los ítems de "servicios básicos" en orden alfabético: agua, internet, luz, teléfono; y no se muestran botones de categorías ni de ítems.
 3. **Given** el formulario de gasto con categoría elegida y sin ítem, **When** el usuario intenta guardar, **Then** el sistema muestra un error que pide elegir un ítem y no guarda el gasto.
 4. **Given** el formulario de gasto sin categoría, **When** el usuario intenta guardar, **Then** el sistema muestra un error que pide elegir categoría e ítem y no guarda el gasto.
-5. **Given** una categoría personalizada "mascotas" sin ítems, **When** el usuario la elige en el formulario de gasto, **Then** se muestra el mensaje "No hay ítems disponibles para esta categoría" y no se puede guardar el gasto.
+5. **Given** una categoría personalizada "mascotas" sin ítems, **When** el usuario la busca en el formulario de gasto (o edita un gasto antiguo de esa categoría), **Then** se muestra el mensaje "No hay ítems disponibles para esta categoría" y no se puede guardar el gasto.
 6. **Given** un gasto registrado antes de esta versión (sin ítem), **When** el usuario lo edita, **Then** debe elegir un ítem antes de poder guardarlo.
-7. **Given** un gasto con "servicios básicos › luz", **When** el usuario cambia la categoría a "necesarios" en el formulario, **Then** el ítem elegido se borra y el usuario debe elegir uno de "necesarios".
+7. **Given** un gasto con "servicios básicos › luz", **When** el usuario busca y elige "necesarios › salud", **Then** quedan fijados la categoría "necesarios" y el ítem "salud" a la vez.
 8. **Given** el usuario abrió el formulario y eligió "otros › varios", **When** antes de guardar ese ítem se elimina (por ejemplo, desde un respaldo restaurado), **Then** al intentar guardar el sistema indica que la categoría o el ítem ya no existen en el catálogo y no guarda el gasto.
 
 ---
@@ -130,10 +134,10 @@ El usuario puede crear categorías propias (como ya lo permitía la spec 001), c
 **Registro de gastos**
 
 - **FR-014**: El formulario de gasto (alta y edición) DEBE pedir categoría e ítem en un único selector con búsqueda. Al escribir, DEBE mostrar las coincidencias de categorías e ítems como "categoría › ítem", sin distinguir mayúsculas ni tildes. Al elegir un ítem, DEBEN quedar fijados la categoría y el ítem.
-- **FR-015**: El selector DEBE permitir además elegir primero una categoría y después un ítem. Solo DEBEN listarse los ítems de esa categoría, en orden alfabético.
-- **FR-016**: Si el usuario cambia la categoría, el ítem elegido DEBE borrarse.
+- **FR-015** *(revisado)*: El selector DEBE ser solo el buscador: NO DEBE mostrar botones (chips) de categorías ni de ítems. Si el texto coincide con el nombre de una categoría, DEBEN listarse todos sus ítems, en orden alfabético. Debajo del campo, cuando no se está buscando, solo DEBE mostrarse la selección actual "categoría › ítem".
+- **FR-016** *(revisado)*: Categoría e ítem DEBEN cambiar siempre juntos al elegir un resultado de la búsqueda; no DEBE haber forma de cambiar solo la categoría y conservar un ítem de otra.
 - **FR-017**: El sistema NO DEBE guardar un gasto sin categoría y sin ítem, y DEBE mostrar un mensaje de error que indique qué falta.
-- **FR-018**: Si la categoría elegida no tiene ítems, el sistema DEBE mostrar "No hay ítems disponibles para esta categoría" y no permitir guardar el gasto.
+- **FR-018** *(revisado)*: Si la búsqueda coincide solo con categorías sin ítems, o el gasto abierto tiene una categoría sin ítems, el sistema DEBE mostrar "No hay ítems disponibles para esta categoría" y no permitir guardar el gasto.
 - **FR-019**: Al guardar, el sistema DEBE comprobar que la categoría y el ítem siguen existiendo en el catálogo y que el ítem pertenece a esa categoría. Si no, DEBE mostrar un error y no guardar.
 - **FR-020**: Los gastos registrados antes de esta funcionalidad DEBEN conservarse "sin ítem" y seguir contando en todas las vistas. Al editarlos, el ítem DEBE ser obligatorio (FR-017).
 

@@ -1,6 +1,6 @@
-import { comparativaMeses, filtrarGastos, resumenPorTipo } from "../../src/logica/calculos";
+import { buscarItems, comparativaMeses, filtrarGastos, resumenPorTipo } from "../../src/logica/calculos";
 import { combinar, crearRespaldo } from "../../src/logica/respaldo";
-import { datos, gasto } from "./ayuda";
+import { datos, gasto, item, tiposBase } from "./ayuda";
 
 const generar = (prefijo: string) =>
   Array.from({ length: 5000 }, (_, i) =>
@@ -27,4 +27,10 @@ it("cálculos con 5.000 gastos en menos de 100 ms", () => {
   expect(medir(() => comparativaMeses(d, MESES))).toBeLessThan(100);
   const otro = datos({ gastos: generar("b") });
   expect(medir(() => combinar(d, crearRespaldo(otro, "2026-11-27T00:00:00.000Z")))).toBeLessThan(100);
+});
+
+it("buscarItems con ~200 ítems en menos de 50 ms", () => {
+  const tipos = tiposBase();
+  const items = Array.from({ length: 200 }, (_, i) => item({ id: `i${i}`, tipoId: tipos[i % tipos.length]!.id, nombre: `ítem número ${i}` }));
+  expect(medir(() => buscarItems(tipos, items, "numero 1"))).toBeLessThan(50);
 });
